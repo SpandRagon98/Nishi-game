@@ -36,7 +36,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 
 export class MotionBlurEffect extends Effect {
   /** shutter: 1 = the full distance moved in one 60 fps frame (heavy); 0.5 is a film camera's 180° */
-  strength = 1.4;
+  strength = 1.7;
   private prev = new THREE.Matrix4();
   private cur = new THREE.Matrix4();
   private lastPos = new THREE.Vector3();
@@ -53,7 +53,7 @@ export class MotionBlurEffect extends Effect {
         ['uViewInv', new THREE.Uniform(new THREE.Matrix4())],
         ['uPrevViewProj', new THREE.Uniform(new THREE.Matrix4())],
         ['uScale', new THREE.Uniform(0)],
-        ['uMaxLen', new THREE.Uniform(0.06)],
+        ['uMaxLen', new THREE.Uniform(0.075)],
       ]),
     });
   }

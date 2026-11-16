@@ -74,8 +74,12 @@ export interface Lens {
   /** world point kept sharp, and how strong the blur is elsewhere */
   focus: THREE.Vector3;
   bokeh: number;
+  /** the lens knocked off its aim (radians, after it is pointed): breath, tremble, jolts */
+  pitch: number;
+  yaw: number;
+  roll: number;
 }
-export const makeLens = (): Lens => ({ fp: true, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40, focus: new THREE.Vector3(), bokeh: 0 });
+export const makeLens = (): Lens => ({ fp: true, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40, focus: new THREE.Vector3(), bokeh: 0, pitch: 0, yaw: 0, roll: 0 });
 
 export interface Overlay {
   black: number;
@@ -122,16 +126,17 @@ const R_HANG = vb(-0.22, 0.86, 0.04);
 const R_POCKET = vb(-0.2, 0.88, 0.07);
 const R_READ = vb(-0.05, 1.4, 0.33);
 const R_UP = vb(-0.1, 1.6, 0.4);
-const R_EAR = vb(-0.14, 1.56, 0.04);
 const R_LOW = vb(-0.13, 1.14, 0.25);
 const R_POLE = v(-0.7, -1, -0.3);
-// at her ear the elbow hangs down and a little in front of her, close to her side (not winged out)
-const R_EAR_POLE = v(-0.3, -1, 0.35);
+// at her ear the elbow hangs down and in front of her, close to her side (not winged out)
+const R_EAR_POLE = v(-0.35, -1, 0.5);
 // left hand: the reel
 // carried at her side, the reel's face against the outside of her thigh, clear of the kurti
 const L_CARRY = vb(0.27, 0.86, 0.05);
 const L_REEL = vb(0.06, 1.42, 0.36);
 const L_HOLD = vb(0.08, 1.3, 0.3);
+// on the phone: the reel clutched flat to her chest, her palm over it
+const L_CLUTCH = v(0.06, 1.06, 0.2);
 const L_DROP = vb(0.15, 0.96, 0.22);
 const L_POLE = v(0.7, -1, -0.3);
 // both hands flat out in front: shoving the door open
@@ -183,7 +188,7 @@ function body(t: number, a: AditiDrive, anchors: Anchors) {
   a.fp = firstPerson(t);
 
   // bent over, hands on her thighs, getting her breath back; straightening up
-  a.lean = 0.75 * window4(t, 3.9, 4.6, 5.8, 6.8) + 0.06 * window4(t, 39, 40, 43, 44) + 0.08 * window4(t, 71, 72, 77, 79);
+  a.lean = 0.75 * window4(t, 3.9, 4.6, 5.8, 6.8) + 0.06 * window4(t, 39, 40, 43, 44) + 0.2 * window4(t, 71, 72.2, 77, 79);
   a.breathRate = track(t, [[0, 0.85], [6, 0.7], [14, 0.45], [20, 0.32], [44, 0.32], [46, 0.5], [60, 0.5], [70, 0.38], [82, 0.6], [92, 0.45], [100, 0.3]]);
   a.breathDepth = track(t, [[0, 1], [8, 0.8], [16, 0.45], [44, 0.45], [46, 0.7], [70, 0.5]]);
   // (steadier while she reads the phone, so the words hold still)
@@ -212,9 +217,20 @@ function body(t: number, a: AditiDrive, anchors: Anchors) {
   else if (t < 49.5) a.look = anchors.reel.clone().lerp(anchors.label, ramp(t, 41.4, 42.4));
   else if (t < 52) a.look = around(-25, 5, 1.5);
   else if (t < 61.1) a.look = anchors.phone.clone();
-  else if (t < 82.8) a.look = head.clone().addScaledVector(fwd, 3).setY(t > 71 && t < 77.5 ? 0.5 : 1.35);
+  else if (t < 62.4) a.look = head.clone().addScaledVector(fwd, 3).setY(1.35);
+  // "Ma? Ma! Where are you?": searching the mist, one way then the other
+  else if (t < 63.9) a.look = around(-50, 6, 1.5);
+  else if (t < 65.6) a.look = around(45, 6, 1.5);
+  else if (t < 68) a.look = head.clone().addScaledVector(fwd, 3).setY(1.3);
+  // her mother's voice: she goes still, bowed towards the phone, listening
+  else if (t < 71) a.look = around(-18, 3, 0.95);
+  // crying: her head down
+  else if (t < 77.5) a.look = head.clone().addScaledVector(fwd, 1.1).setY(0.3);
+  else if (t < 82.8) a.look = head.clone().addScaledVector(fwd, 3).setY(mix(0.9, 1.3, ramp(t, 77.5, 81)));
   else if (t < 86.4) a.look = anchors.reel.clone();
-  else if (t < 94.8) a.look = head.clone().addScaledVector(fwd, 3).setY(1.05);
+  else if (t < 91.4) a.look = head.clone().addScaledVector(fwd, 3).setY(1.05);
+  // "then they'll be able to find you now": slowly, she turns to look over her shoulder into the mist
+  else if (t < 94.8) a.look = around(mix(-20, -120, ramp(t, 91.4, 93.6, ease)), 6, 1.55);
   else if (t < 100.5) a.look = anchors.phone.clone();
   else if (t < 103.0) a.look = around(40, 6, 1.5);
   else if (t < 106.3) a.look = around(-110, 6, 1.9);
@@ -227,6 +243,8 @@ function body(t: number, a: AditiDrive, anchors: Anchors) {
 
   // what she holds things up to: her eyes
   const face = anchors.eye.clone();
+  // the reel pressed to her chest: the palm turned to a point behind her
+  const chest = a.pos.clone().addScaledVector(fwd, -0.7).setY(1.15);
 
   // ── right hand: the door; her thigh; the pocket; the phone up to read, raised for a signal; to the ear; down ──
   let R: HandGoal | null = null;
@@ -242,8 +260,12 @@ function body(t: number, a: AditiDrive, anchors: Anchors) {
   else if (t >= 37.9 && t < 52) R = goal(lerpV(R_READ, R_LOW, ramp(t, 37.9, 39.2)), R_POLE, face);
   else if (t >= 52 && t < 61.1) R = goal(lerpV(R_LOW, R_READ, ramp(t, 52.4, 53.4)), R_POLE, face);
   // at her ear the palm turns to her head, not her eyes: the phone lies along her cheek
-  else if (t >= 61.1 && t < 94.8) R = goal(lerpV(R_READ, R_EAR, ramp(t, 61.1, 61.9)), lerpV(R_POLE, R_EAR_POLE, ramp(t, 61.1, 61.9)), lerpV(face, anchors.head, ramp(t, 61.1, 61.9)));
-  else if (t >= 94.8 && t < 104) R = goal(lerpV(R_EAR, R_READ.clone().setY(1.26 * BODY_K), ramp(t, 94.8, 95.8)), lerpV(R_EAR_POLE, R_POLE, ramp(t, 94.8, 95.8)), lerpV(anchors.head, face, ramp(t, 94.8, 95.8)));
+  else if (t >= 61.1 && t < 104) {
+    // up to her ear (the hand finds it from her head: aditi.tsx), and down again to read
+    const k = ramp(t, 61.1, 62.0, ease) * (1 - ramp(t, 94.8, 95.8, ease));
+    const from = t < 94.8 ? R_READ : lerpV(R_READ, R_READ.clone().setY(1.26 * BODY_K), ramp(t, 94.8, 95.8));
+    R = { ...goal(from, lerpV(R_POLE, R_EAR_POLE, k), face), ear: k };
+  }
   else if (t >= 104) R = goal(lerpV(R_READ.clone().setY(1.26 * BODY_K), R_LOW.clone().setY(1.0 * BODY_K), ramp(t, 104, 106.2)), R_POLE, face);
   if (t >= 16.9) gR = grip('phone', 'ear', ramp(t, 61.1, 61.9) * (1 - ramp(t, 94.8, 95.8)), t >= 52 && t < 52.6 ? 0.12 : 0);
   if (t >= TYPE_AT - 1.0 && t < TYPE_END + 0.8) {
@@ -263,17 +285,24 @@ function body(t: number, a: AditiDrive, anchors: Anchors) {
   else if (t >= 49.5 && t < 82.8) {
     // the ring: the reel jerks down, nearly falls, and is caught
     const drop = window4(t, 52.0, 52.18, 52.5, 53.1);
-    const base = lerpV(L_REEL, L_HOLD, ramp(t, 49.5, 50.8));
-    L = show(lerpV(base, L_DROP, drop), L_POLE, face);
-    gL.to = 'relax';
-    gL.k = drop * 0.6;
-  } else if (t >= 82.8 && t < 106.3) L = show(lerpV(L_HOLD, L_REEL.clone().setY(1.26 * BODY_K), ramp(t, 82.8, 84.2) * (1 - ramp(t, 86.4, 87.8))), L_POLE, face);
+    const down = ramp(t, 49.5, 51.0, ease);
+    const base = lerpV(L_REEL, L_CLUTCH, down);
+    L = show(lerpV(base, L_DROP, drop), L_POLE, lerpV(face, chest, down));
+    // her hand flat over it, fingers together (it slips in her grip as the phone rings)
+    gL.to = drop > 0.05 ? 'relax' : 'clutch';
+    gL.k = drop > 0.05 ? drop * 0.6 : down * 0.75;
+  } else if (t >= 82.8 && t < 106.3) {
+    // "did you bring anything?": she lifts it from her chest and looks at it, then holds it to her again
+    const up = ramp(t, 82.8, 84.2, ease) * (1 - ramp(t, 86.4, 87.8, ease));
+    L = show(lerpV(L_CLUTCH, L_REEL.clone().setY(1.26 * BODY_K), up), L_POLE, lerpV(chest, face, up));
+    gL.to = 'clutch';
+    gL.k = (1 - up) * 0.75;
+  }
   else if (t >= 106.3) L = show(L_HOLD.clone().setY(1.05 * BODY_K), L_POLE, face);
   a.handL = L;
   a.gripL = gL;
 
   // the props
-  a.bagOpen = 0;
   a.reelInHand = true;
   a.label = ramp(t, NAME_AT, NAME_AT + 0.9, (x) => x);
   a.phoneVisible = t >= 16.6;
@@ -331,7 +360,9 @@ function setAt(t: number, s: SetDrive) {
   const flick = t >= NEAR_AT - 0.1 && t < NEAR_AT + 0.1 ? 0.05 : 1;
   s.room = ramp(t, 107.2, 110.5) * 0.85 * flick;
   s.figures = t > 107;
-  s.fog = track(t, [[0, 0.06], [12, 0.052], [100, 0.052], [107.5, 0.052], [111.5, 0.03], [END, 0.03]]);
+  // the first shot of the call is lost in the mist: it thickens round her and closes on the lens
+  s.mist = window4(t, 61.5, 62.4, 69.2, 70.0);
+  s.fog = track(t, [[0, 0.06], [12, 0.052], [100, 0.052], [107.5, 0.052], [111.5, 0.03], [END, 0.03]]) + 0.035 * s.mist;
   s.part = ramp(t, 107.5, 111.5);
   // the child: head bowed, turned up to her mother; she turns to the glass, lifts her face, smiles
   s.child.turn = ramp(t, 121.4, 123.8);
@@ -342,12 +373,20 @@ function setAt(t: number, s: SetDrive) {
 
 // ───────────────────────────── the lens ─────────────────────────────
 
+/** a jolt at `at`: hits at once, dies away at `decay` per second */
+const kick = (t: number, at: number, size: number, decay: number) => (t >= at ? size * Math.exp(-(t - at) * decay) : 0);
+
 function shake(t: number) {
-  const slam = Math.exp(-Math.max(0, t - SLAM) * 6) * (t >= SLAM ? 0.02 : 0);
-  const ring = Math.exp(-Math.max(0, t - 52) * 5) * (t >= 52 ? 0.008 : 0);
+  const slam = kick(t, SLAM, 0.02, 6);
+  const ring = kick(t, 52, 0.008, 5);
   // running: her head jolting with each stride (the body's own bob does most of it)
   const run = t < 2.4 ? 0.008 : 0;
   return slam + ring + run;
+}
+
+/** the startles, as turns of the head (radians): the slam behind her, the ring, the child at the glass */
+function startle(t: number) {
+  return kick(t, SLAM, 0.045, 4.5) + kick(t, 52, 0.022, 4) + kick(t, NEAR_AT, 0.03, 3.2) + kick(t, 101.4, 0.012, 5);
 }
 
 /** 0..1 how much she is reading the phone: her eyes close in on it and her head steadies */
@@ -396,15 +435,18 @@ function lensAt(t: number, a: AditiDrive, an: Anchors, L: Lens) {
     let fov = 36;
     let focus = head.clone();
     let bokeh = 0.8;
+    // the first shot of the call: never sharp, as if through the mist and her tears
+    let dreamy = false;
     const left = right.clone().negate();
     if (t < 70) {
-      // from her left, the lamp beyond her: the lens draws back and back as she listens, until she is
-      // a dark figure in the lit mist, her shadow reaching towards us
-      const k = ramp(t, 61.7, 69.5, (x) => easeOut(x));
-      cam = at(pos, mix(-0.35, -1.5, k), 0, 0).addScaledVector(left, mix(1.1, 5.2, k)).setY(mix(1.6, 1.25, k));
-      look = head.clone().add(v(0, mix(-0.1, -0.45, k), 0)).addScaledVector(right, mix(0, 1.2, k));
+      // close on her right, the phone at her ear, her face in profile as she calls out; the lens draws
+      // back and back as she listens, until she is a dark figure alone in the lit mist
+      const k = ramp(t, 63.6, 69.8, ease);
+      cam = at(pos, mix(0.35, -1.2, k), 0, 0).addScaledVector(right, mix(0.85, 5.2, k)).setY(mix(1.52, 1.25, k));
+      look = head.clone().add(v(0, mix(-0.08, -0.45, k), 0)).addScaledVector(left, mix(0, 1.2, k));
       fov = 38;
       bokeh = mix(0.9, 0.35, k);
+      dreamy = true;
     } else if (t < 78.4) {
       // far in front of her, low: alone in the mist, head bowed, crying
       const k = ramp(t, 74, 78.4, (x) => x);
@@ -426,6 +468,8 @@ function lensAt(t: number, a: AditiDrive, an: Anchors, L: Lens) {
     // her silhouette a little soft in the mist: the focus falls just short of her
     focus = cam.clone().lerp(focus, 0.68);
     bokeh = Math.max(bokeh, 0.95);
+    // (focused just past the lens: she is a soft shape in the mist, breathing in and out of focus a little)
+    if (dreamy) (focus = cam.clone().lerp(look, 0.22 + 0.06 * Math.sin(t * 0.9))), (bokeh = 2.6);
     L.fp = false;
     L.pos.copy(cam);
     L.look.copy(look);
@@ -437,6 +481,16 @@ function lensAt(t: number, a: AditiDrive, an: Anchors, L: Lens) {
   const sh = shake(t);
   const hand = L.fp ? 0.0015 * (1 - 0.6 * readW(t)) : 0.004;
   L.pos.add(v(wobble(t * 1.3, 1) * hand + wobble(t * 23, 2) * sh, wobble(t * 1.1, 3) * hand + wobble(t * 27, 4) * sh, wobble(t * 0.9, 5) * hand));
+  // the aim: the slow drift of a breathing head (or a hand-held camera), her trembling, a stride's
+  // jolt as she runs, and the startles; scaled with the fov, so a long lens shakes no more on screen
+  const tele = Math.min(1, L.fov / 36);
+  const drift = (L.fp ? 0.004 * (1 - 0.6 * readW(t)) : 0.003) + a.tremble * 0.0025;
+  const fear = a.tremble * 0.0035 * (L.fp ? 1 : 0.4);
+  const stride = t < 2.4 ? Math.abs(Math.sin(t * Math.PI * 2.8)) : 0;
+  const st = startle(t);
+  L.pitch = tele * (wobble(t * 0.8, 11) * drift + wobble(t * 11, 12) * fear - stride * 0.018 + wobble(t * 19, 13) * st);
+  L.yaw = tele * (wobble(t * 0.6, 14) * drift + wobble(t * 9, 15) * fear + wobble(t * 17, 16) * st * 0.8);
+  L.roll = tele * (wobble(t * 0.5, 17) * drift * 1.6 + (stride - 0.5) * (t < 2.4 ? 0.012 : 0) + wobble(t * 13, 18) * st * 0.5);
 }
 
 function overlayAt(t: number, o: Overlay) {

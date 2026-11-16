@@ -30,9 +30,9 @@ LINES = [
     ("aditi_where", "aditi", "মা...? মা! তুমি কোথায়?", 1.0, "near"),
     ("ma_hear", "mother", "অদিতি... শুনতে পাচ্ছিস?", 0.8, "phone"),
     ("aditi_years", "aditi", "মা! আমি তোমাকে খুঁজছি এত বছর!", 0.9, "near"),
-    ("ma_brought", "mother_whisper", "শোন... স্টেশন থেকে কি কিছু নিয়ে এসেছিস?", 0.84, "phone"),
+    ("ma_brought", "mother", "শোন... স্টেশন থেকে কি কিছু নিয়ে এসেছিস?", 0.84, "phone"),
     ("aditi_yes", "aditi_whisper", "হ্যাঁ...", 0.8, "near"),
-    ("ma_find", "mother_whisper", "তাহলে এখন ওরা তোকে খুঁজে পাবে।", 0.78, "phone"),
+    ("ma_find", "mother", "তাহলে এখন ওরা তোকে খুঁজে পাবে।", 0.78, "phone"),
     ("aditi_maa", "aditi_whisper", "মা...?", 0.75, "near"),
 ]
 GIGGLE = ("child_giggle", "female, child, very high pitch", "Hee hee hee.")

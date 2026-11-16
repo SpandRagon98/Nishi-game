@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import type { BoxDef, BoxKind, LevelDef, MaterialId } from '@nishi/shared';
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { buildLevelGeometry, makeMaterials } from '../../three/Level';
 import { cachedTextures, signTexture, ageCanvas } from '../../three/textures';
@@ -39,6 +39,8 @@ export interface SetDrive {
   /** the red emergency lamp in the corridor */
   corridor: number;
   fog: number;
+  /** 0..1 the mist thickens and closes round the lens (the first shot of the call) */
+  mist: number;
   /** 0..1 the mist between her and the station thins */
   part: number;
   /** the figures at the window are there */
@@ -53,7 +55,7 @@ export interface SetDrive {
 }
 
 export function makeSetDrive(): SetDrive {
-  return { door: 0, lamp: 1, room: 1, corridor: 1, fog: 0.07, part: 0, figures: true, childNear: false, child: { lift: 0, smile: 0, turn: 0 }, watch: new THREE.Vector3(3.3, 1.5, 7.4), time: 0 };
+  return { door: 0, lamp: 1, room: 1, corridor: 1, fog: 0.07, mist: 0, part: 0, figures: true, childNear: false, child: { lift: 0, smile: 0, turn: 0 }, watch: new THREE.Vector3(3.3, 1.5, 7.4), time: 0 };
 }
 
 /** a wall with rectangular holes cut through it: [x0, x1, y0, y1][] */
@@ -167,10 +169,55 @@ function exitTexture() {
   });
 }
 
+/**
+ * the forecourt after rain: a copy of the game's material, glossy and darker in puddles that lie in
+ * a slow noise over the ground, so the sodium lamp and the lit window streak across it
+ */
+function wet<T extends THREE.MeshStandardMaterial>(src: T) {
+  const m = src.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWetW;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWetW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vWetW;
+        float wetHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float wetNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(wetHash(i), wetHash(i + vec2(1, 0)), f.x), mix(wetHash(i + vec2(0, 1)), wetHash(i + vec2(1, 1)), f.x), f.y);
+        }
+        float wetMask() {
+          vec2 p = vWetW.xz;
+          float n = wetNoise(p * 0.45) * 0.65 + wetNoise(p * 1.7 + 7.0) * 0.35;
+          // only the ground: walls and kerb faces stay as they are
+          return smoothstep(0.42, 0.62, n) * step(vWetW.y, 0.05);
+        }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        float wetK = wetMask();
+        // damp everywhere on the ground, standing water in the puddles
+        roughnessFactor = mix(roughnessFactor * (vWetW.y < 0.05 ? 0.72 : 1.0), 0.08, wetK);
+        diffuseColor.rgb *= mix(1.0, 0.55, wetK);`,
+      );
+  };
+  m.customProgramCacheKey = () => 'wetGround';
+  return m;
+}
+
 /** the station front, the street, the streetlight and the lit room */
 export function StationSet({ drive }: { drive: React.MutableRefObject<SetDrive> }) {
   const lib = cachedTextures();
-  const materials = useMemo(() => makeMaterials(lib ?? {}, true), [lib]);
+  const materials = useMemo(() => {
+    const all = makeMaterials(lib ?? {}, true);
+    // the forecourt, the kerb and the road are wet
+    for (const k of ['platform', 'stone', 'concrete'] as const) if (all[k]) all[k] = wet(all[k] as THREE.MeshStandardMaterial);
+    return all;
+  }, [lib]);
   const parts = useStationGeometry();
   const board = useMemo(boardTexture, []);
   const exitSign = useMemo(exitTexture, []);
@@ -303,8 +350,11 @@ export function StationSet({ drive }: { drive: React.MutableRefObject<SetDrive> 
       <pointLight ref={roomLight} color="#ffbe6e" intensity={7} distance={7} decay={2} position={[rx + 0.35, 7.2, -1.9]} />
       <pointLight ref={faceLight} color="#ffc890" intensity={0} distance={1.2} decay={2} />
       {/* her mother and the child, facing the street */}
+      {/* (they appear near the end, so the film need not wait for them to be built) */}
       <group ref={figures}>
-        <WindowFigures drive={people} />
+        <Suspense fallback={null}>
+          <WindowFigures drive={people} />
+        </Suspense>
       </group>
       {/* the streetlight: an old cast-iron post, a swan-neck arm, a sodium lantern */}
       <group position={[LAMP.x - 1.1, 0, LAMP.z]}>
@@ -397,11 +447,11 @@ export function GroundMist({ drive, around }: { drive: React.MutableRefObject<Se
       transparent: true,
       depthWrite: false,
       uniforms: {
-        uTex: { value: tex }, uTime: { value: 0 }, uPart: { value: 0 }, uAround: { value: new THREE.Vector3() },
+        uTex: { value: tex }, uTime: { value: 0 }, uPart: { value: 0 }, uThick: { value: 0 }, uAround: { value: new THREE.Vector3() },
         uLamp: { value: LAMP.clone() }, uLampK: { value: 1 }, uColor: { value: new THREE.Color('#6d8590') }, uWarm: { value: new THREE.Color('#d9a066') },
       },
       vertexShader: /* glsl */ `
-        uniform float uTime; uniform vec3 uAround; attribute vec4 aBank; attribute float aSwirl;
+        uniform float uTime; uniform float uThick; uniform vec3 uAround; attribute vec4 aBank; attribute float aSwirl;
         varying vec2 vUv; varying float vFade; varying vec3 vW;
         void main() {
           vUv = uv;
@@ -409,7 +459,9 @@ export function GroundMist({ drive, around }: { drive: React.MutableRefObject<Se
           if (aSwirl > 0.5) {
             // banks orbiting slowly round her, rising and sinking
             float a = aBank.x + uTime * 0.06;
-            c = uAround + vec3(cos(a) * aBank.z, aBank.y + sin(uTime * 0.2 + aBank.x) * 0.25, sin(a) * aBank.z);
+            // (thick: they close in, and rise to head height)
+            float rr = aBank.z * (1.0 - 0.45 * uThick);
+            c = uAround + vec3(cos(a) * rr, aBank.y + uThick * 0.6 + sin(uTime * 0.2 + aBank.x) * 0.25, sin(a) * rr);
           } else {
             float k = aBank.x * 1.3 + aBank.z * 0.7;
             c.x += uTime * 0.22 + sin(uTime * 0.07 + k) * 1.2;
@@ -422,15 +474,16 @@ export function GroundMist({ drive, around }: { drive: React.MutableRefObject<Se
           vec3 p = c + right * position.x * size * 1.7 + vec3(0.0, 1.0, 0.0) * position.y * size * 0.6;
           vW = p;
           float d = -(viewMatrix * vec4(c, 1.0)).z;
-          vFade = smoothstep(0.8, 3.2, d) * (1.0 - smoothstep(32.0, 46.0, d));
+          // thick, they drift right up to the lens and past it
+          vFade = smoothstep(mix(0.8, 0.15, uThick), mix(3.2, 1.0, uThick), d) * (1.0 - smoothstep(32.0, 46.0, d));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
           if (vFade < 0.002) gl_Position = vec4(0.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uTex; uniform vec3 uColor; uniform vec3 uWarm; uniform vec3 uLamp; uniform float uLampK; uniform float uPart; uniform vec3 uAround;
+        uniform sampler2D uTex; uniform vec3 uColor; uniform vec3 uWarm; uniform vec3 uLamp; uniform float uLampK; uniform float uPart; uniform float uThick; uniform vec3 uAround;
         varying vec2 vUv; varying float vFade; varying vec3 vW;
         void main() {
-          float a = texture2D(uTex, vUv).a * 0.3 * vFade;
+          float a = texture2D(uTex, vUv).a * 0.3 * (1.0 + uThick * 1.2) * vFade;
           // the mist parts: banks between her and the station thin out
           float between = smoothstep(uAround.z + 0.5, uAround.z - 2.0, vW.z) * smoothstep(-1.0, 3.0, vW.z) * step(1.6, vW.y + 0.6);
           a *= 1.0 - uPart * (0.35 + 0.6 * between);
@@ -445,6 +498,7 @@ export function GroundMist({ drive, around }: { drive: React.MutableRefObject<Se
     const u = mat.uniforms;
     u.uTime.value += Math.min(dt, 0.05);
     u.uPart.value = drive.current.part;
+    u.uThick.value = drive.current.mist;
     u.uLampK.value = drive.current.lamp;
     (u.uAround.value as THREE.Vector3).copy(around.current);
   });

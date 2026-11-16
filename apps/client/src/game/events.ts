@@ -74,6 +74,8 @@ export function handleSimEvent(e: SimEvent, session: GameSession) {
     case 'sfx':
       audio.sfx(e.sound, e.pos);
       if (e.sound === 'door_slam') fx.shake = Math.max(fx.shake, 0.25);
+      // the gate is opening: if Aditi gets out her ending plays, so its people start loading now
+      if (e.sound === 'gate_motor' && story && me?.characterId === 'aditi') void import('../cine/notalone/Ending');
       break;
     case 'flicker':
       for (const id of e.lights) fx.flicker.set(id, now() + e.duration);
@@ -174,5 +176,7 @@ function finishMatch(summary: Extract<SimEvent, { type: 'match_end' }>['result']
   // a moment for the capture / escape to land before the screen appears; when Aditi gets out, her
   // ending ("You're Not Alone") plays first, then the end screen
   const ending = won && role !== 'ghost' && result.characterId === 'aditi';
+  // (its code now, so its people start loading in the moment before it shows)
+  if (ending) void import('../cine/notalone/Ending');
   setTimeout(() => useApp.setState({ end: { summary, progression, won }, overlay: ending ? 'ending' : 'end' }), won ? 1200 : 2200);
 }

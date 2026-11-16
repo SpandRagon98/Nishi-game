@@ -1,22 +1,17 @@
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { wobble } from '../timeline';
-import { AXIS, Rig, blinkAt, makeMaterial, modelUrl, prepTextures } from './avatar';
+import { AXIS, Rig, blinkAt } from './avatar';
 import type { HandPose } from './hand';
-import { dressKurti } from './kurti';
-import { buildScanHand } from './scanhand';
+import { Hands, faceRig, followLegs, person, type Kind } from './cast';
 import type { Anchors } from './script';
 import { labelTexture, phoneScreen, type PhoneState } from './screens';
 
 /**
- * Aditi for the cutscene: the downloaded avatar ("Indian Teen In Shorts, Female", Avaturn rig with
- * a face) at a grown woman's height, in a block-print kurti and salwar (kurti.ts), with the scanned hand (rigged in scanhand.ts) at both wrists in
- * place of the avatar's own low-detail hands. Two-bone IK arms reach the script's wrist goals; the
+ * Aditi for the cutscene (cast.ts): a black kurti over ivory trousers, her leather sling bag on her
+ * left hip. Two-bone IK arms reach the script's wrist goals and her own hands take its grips; the
  * neck looks at things; the spine leans, breathes and sobs; her face blinks, fears, cries and talks.
  * In first person her head is not drawn and the lens sits at her eyes.
  */
@@ -31,6 +26,8 @@ export interface HandGoal {
   aim?: THREE.Vector3;
   /** with `face`: showing something to that point, held palm up under its lower rim (the reel) */
   cradle?: boolean;
+  /** 0..1 right hand only: the phone held to her ear (placed from her head, so it stays on her ear as she moves) */
+  ear?: number;
 }
 
 export interface AditiDrive {
@@ -53,7 +50,6 @@ export interface AditiDrive {
   handL: HandGoal | null;
   gripR: HandPose;
   gripL: HandPose;
-  bagOpen: number;
   phoneVisible: boolean;
   phone: PhoneState;
   screen: number;
@@ -68,16 +64,25 @@ export interface AditiDrive {
 export function makeDrive(): AditiDrive {
   return {
     pos: new THREE.Vector3(), yaw: 0, speed: 0, lean: 0, breathRate: 0.3, breathDepth: 0.3, tremble: 0, sob: 0, talk: 0, look: null,
-    handR: null, handL: null, gripR: { grip: 'relax' }, gripL: { grip: 'relax' }, bagOpen: 0, phoneVisible: false,
+    handR: null, handL: null, gripR: { grip: 'relax' }, gripL: { grip: 'relax' }, phoneVisible: false,
     phone: { mode: 'off', bars: 0, msgs: [], draft: null, dots: false, callSecs: 0, pulse: 0 },
     screen: 0, reelInHand: false, label: 0, time: 0, fp: true,
   };
 }
 
-/** the model is 1.47 m to the top of the head; she is about 1.59 m */
-const SCALE = 1.08;
-const HEAD_PARTS = ['AvatarHead', 'AvatarEyelashes', 'AvatarLeftEyeball', 'AvatarRightEyeball', 'AvatarLeftCornea', 'AvatarRightCornea', 'AvatarTeethLower', 'AvatarTeethUpper', 'haircut'];
+/** the model is 1.66 m to the top of her hair; she is about 1.60 m */
+const SCALE = 0.965;
 const ELBOW_BACK = new THREE.Vector3(0, 0, -1);
+
+/**
+ * the phone at her right ear, in her head's rest frame (model space, +x her left): its speaker on her
+ * ear canal, its top up and back over the ear, its bottom forward along her cheek towards her mouth,
+ * the screen to her face; the hand cupped behind it, fingers reaching back along it towards her hair
+ */
+const EAR = new THREE.Vector3(-0.07, 1.53, 0.03);
+const PHONE_UP = new THREE.Vector3(-0.08, 0.78, -0.62).normalize();
+/** where the phone sits on her palm at the ear (wrist frame: fingers -y, palm +z) */
+const PHONE_AT_EAR = new THREE.Vector3(0, -0.08, 0.03);
 
 /** dev: live knobs (window.__tune.key = value) for fitting props to the hands */
 const TUNE: Record<string, number> = {};
@@ -94,66 +99,6 @@ const tmpM = new THREE.Matrix4();
  * a reel's flange: grey plastic with three windows on to the tape (alpha), a spindle hole, moulded
  * rings; the label sits between two windows at the top
  */
-/** worn brown leather: mottled colour, a pebbled grain (bump) and a saddle stitch inset from every edge */
-function leatherTextures() {
-  const S = 512;
-  const mk = () => {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = S;
-    return [cv, cv.getContext('2d')!] as const;
-  };
-  const [cc, c] = mk();
-  const [bc, b] = mk();
-  c.fillStyle = '#6a4630';
-  c.fillRect(0, 0, S, S);
-  b.fillStyle = '#808080';
-  b.fillRect(0, 0, S, S);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 260; i++) {
-    // mottling: soft darker and lighter patches, darker toward the worn edges
-    const x = rnd() * S, y = rnd() * S, r = 20 + rnd() * 60;
-    const gr = c.createRadialGradient(x, y, 0, x, y, r);
-    const l = rnd() < 0.5 ? '60,36,22' : '128,88,58';
-    gr.addColorStop(0, `rgba(${l},0.18)`);
-    gr.addColorStop(1, `rgba(${l},0)`);
-    c.fillStyle = gr;
-    c.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
-  for (let i = 0; i < 9000; i++) {
-    // pebbles: small light cells with dark creases between them
-    const x = rnd() * S, y = rnd() * S, r = 1.5 + rnd() * 2.5;
-    b.fillStyle = `rgba(${rnd() < 0.7 ? '200,200,200' : '40,40,40'},0.35)`;
-    b.beginPath();
-    b.arc(x, y, r, 0, Math.PI * 2);
-    b.fill();
-  }
-  const edge = c.createLinearGradient(0, 0, 0, S);
-  edge.addColorStop(0, 'rgba(30,18,10,0.35)');
-  edge.addColorStop(0.08, 'rgba(30,18,10,0)');
-  edge.addColorStop(0.92, 'rgba(30,18,10,0)');
-  edge.addColorStop(1, 'rgba(30,18,10,0.35)');
-  c.fillStyle = edge;
-  c.fillRect(0, 0, S, S);
-  // the stitch: a pressed groove (bump) with waxed thread dashes along it
-  const inset = S * 0.06;
-  b.strokeStyle = '#3a3a3a';
-  b.lineWidth = 7;
-  b.strokeRect(inset, inset, S - 2 * inset, S - 2 * inset);
-  for (const [ctx, col, w] of [[c, '#c9ab7c', 4], [b, '#c8c8c8', 4]] as const) {
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w;
-    ctx.setLineDash([11, 7]);
-    ctx.strokeRect(inset, inset, S - 2 * inset, S - 2 * inset);
-    ctx.setLineDash([]);
-  }
-  const map = new THREE.CanvasTexture(cc);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  const bump = new THREE.CanvasTexture(bc);
-  return { map, bump };
-}
-
 function flangeTexture() {
   const S = 512;
   const cv = document.createElement('canvas');
@@ -193,8 +138,6 @@ function flangeTexture() {
   return t;
 }
 
-const TEX = ['body.jpg', 'body_n.jpg', 'head.jpg', 'head_n.jpg', 'eyes_brown.jpg', 'teeth.jpg', 'hair.png', 'hair_n.jpg', 'top.jpg', 'top_n.jpg', 'bottom.jpg', 'bottom_n.jpg', 'shoes.jpg', 'shoes_n.jpg'];
-const SRGB = TEX.map((n) => !n.includes('_n'));
 
 /**
  * first person: whatever of her own clothes and neck comes within `uClip.w` of `uClip.xyz` (world) is
@@ -214,80 +157,31 @@ function clipNearEyes<T extends THREE.Material>(m: T, u: { uClip: { value: THREE
   return m;
 }
 
-/** the avatar's materials, by mesh name */
-export function avatarMaterials(t: THREE.Texture[], outfit?: { top: THREE.Material; bottom: THREE.Material }) {
-  const [body, bodyN, head, headN, eyes, teeth, hair, hairN, top, topN, bottom, bottomN, shoes, shoesN] = t;
-  return {
-    AvatarBody: makeMaterial({ map: body, normal: bodyN, skin: true }),
-    AvatarHead: makeMaterial({ map: head, normal: headN, skin: true, rough: 0.5 }),
-    AvatarEyelashes: makeMaterial({ color: '#0b0806', rough: 0.8 }),
-    AvatarLeftEyeball: makeMaterial({ map: eyes, rough: 0.2 }),
-    AvatarRightEyeball: makeMaterial({ map: eyes, rough: 0.2 }),
-    AvatarLeftCornea: makeMaterial({ glass: true }),
-    AvatarRightCornea: makeMaterial({ glass: true }),
-    AvatarTeethLower: makeMaterial({ map: teeth, rough: 0.4 }),
-    AvatarTeethUpper: makeMaterial({ map: teeth, rough: 0.4 }),
-    haircut: makeMaterial({ map: hair, normal: hairN, cutout: true, rough: 0.55, color: '#8a8580' }),
-    outfit_top: outfit?.top ?? makeMaterial({ map: top, normal: topN, rough: 0.92 }),
-    outfit_bottom: outfit?.bottom ?? makeMaterial({ map: bottom, normal: bottomN, rough: 0.95 }),
-    outfit_shoes: makeMaterial({ map: shoes, normal: shoesN, rough: 0.8 }),
-  } as Record<string, THREE.Material>;
-}
-
-export function useAditiModel() {
-  const gltf = useLoader(GLTFLoader, modelUrl('aditi/aditi.glb'));
-  const tex = useLoader(THREE.TextureLoader, TEX.map((n) => modelUrl(`aditi/${n}`)));
-  useMemo(() => prepTextures(tex, SRGB), [tex]);
-  return { gltf, tex };
-}
-
-/** the avatar, a fresh copy, dressed and posable; `body` is where the caller places her */
-export function dressAvatar(scene: THREE.Object3D, mats: Record<string, THREE.Material>, scale: number) {
-  const model = cloneSkinned(scene);
+/** a fresh, posable copy of one of the cutscene's people (cast.ts; suspends until loaded); `body` is where the caller places them */
+export function dressPerson(kind: Kind, scale: number) {
+  const model = cloneSkinned(person(kind));
   model.scale.setScalar(scale);
-  model.traverse((o) => {
-    const m = o as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh) return;
-    if (mats[m.name]) m.material = mats[m.name];
-    m.castShadow = !m.name.includes('Cornea') && !m.name.includes('Eyelash');
-    m.receiveShadow = true;
-  });
   const body = new THREE.Group();
   body.add(model);
-  return { model, body, rig: new Rig(model, body) };
+  const rig = new Rig(model, body);
+  rig.face = faceRig(rig);
+  return { model, body, rig, hands: new Hands(rig) };
 }
 
 export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<AditiDrive>; anchors?: React.MutableRefObject<Anchors> }) {
-  const { gltf, tex } = useAditiModel();
-  const handObj = useLoader(OBJLoader, modelUrl('hand/hand.obj'));
-  const handTex = useLoader(THREE.TextureLoader, ['hand.jpg', 'hand_n.jpg', 'hand_r.jpg'].map((n) => modelUrl(`hand/${n}`)));
-  useMemo(() => prepTextures(handTex, [true, false, false]), [handTex]);
-
   const built = useMemo(() => {
     const clip = { uClip: { value: new THREE.Vector4(0, -100, 0, 0) } };
-    const mats = avatarMaterials(tex);
-    mats.AvatarBody = clipNearEyes(mats.AvatarBody, clip);
-    const { model, body, rig } = dressAvatar(gltf.scene, mats, SCALE);
-    // her kurti and salwar, cut to her body (the avatar's own hoodie and shorts are hidden)
-    dressKurti(model, clip);
-    const handMat = new THREE.MeshPhysicalMaterial({
-      map: handTex[0], normalMap: handTex[1], roughnessMap: handTex[2], roughness: 1, color: '#f4e6dc',
-      sheen: 0.35, sheenColor: new THREE.Color('#b8644a'), sheenRoughness: 0.45,
+    const { model, body, rig, hands } = dressPerson('aditi', SCALE);
+    // in first person nothing of her head (or her hair) is drawn: all her materials clip round it
+    model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.material = clipNearEyes((m.material as THREE.Material).clone(), clip);
     });
-    const handGeo = (handObj.children[0] as THREE.Mesh).geometry;
-    const scanR = buildScanHand(handGeo, handMat, -1);
-    const scanL = buildScanHand(handGeo, handMat, 1);
-    return { model, body, rig, scanR, scanL, clip };
-  }, [gltf, tex, handObj, handTex]);
+    if (import.meta.env.DEV) (window as unknown as { __aditiRig: Rig }).__aditiRig = rig;
+    return { model, body, rig, hands, clip };
+  }, []);
 
   const mats = useMemo(() => ({
-    bag: (() => {
-      const { map, bump } = leatherTextures();
-      return new THREE.MeshPhysicalMaterial({ map, bumpMap: bump, bumpScale: 1.6, roughness: 0.55, sheen: 0.25, sheenColor: new THREE.Color('#8a6a50'), clearcoat: 0.12, clearcoatRoughness: 0.5 });
-    })(),
-    lining: new THREE.MeshStandardMaterial({ color: '#140d09', roughness: 0.95 }),
-    strap: new THREE.MeshStandardMaterial({ color: '#33261b', roughness: 0.7 }),
-    brass: new THREE.MeshStandardMaterial({ color: '#b08a4a', roughness: 0.35, metalness: 0.85 }),
     phone: new THREE.MeshStandardMaterial({ color: '#15171a', roughness: 0.35, metalness: 0.55 }),
     flange: (() => {
       const t = flangeTexture();
@@ -296,18 +190,6 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
     tape: new THREE.MeshStandardMaterial({ color: '#3b2a1e', roughness: 0.5, metalness: 0.2 }),
     hub: new THREE.MeshStandardMaterial({ color: '#d8d4cb', roughness: 0.6 }),
   }), []);
-  const bagGeo = useMemo(() => {
-    // the body bulges a little at the front; the flap is a thick soft panel rounded at its edges
-    const body = new RoundedBoxGeometry(0.24, 0.19, 0.08, 4, 0.018);
-    const p = body.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      if (z > 0) p.setZ(i, z + 0.008 * (1 - (x / 0.12) ** 2) * (1 - (y / 0.095) ** 2));
-      p.setX(i, x * (1 + 0.04 * (y / 0.095))); // a touch wider at the mouth
-    }
-    body.computeVertexNormals();
-    return { body, lid: new RoundedBoxGeometry(0.25, 0.007, 0.092, 2, 0.003), front: new RoundedBoxGeometry(0.25, 0.114, 0.007, 2, 0.003) };
-  }, []);
   const screen = useMemo(phoneScreen, []);
   const label = useMemo(labelTexture, []);
   const screenMat = useMemo(() => new THREE.MeshBasicMaterial({ map: screen.tex, toneMapped: false }), [screen]);
@@ -315,20 +197,16 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
 
   const wristR = useRef<THREE.Group>(null);
   const wristL = useRef<THREE.Group>(null);
-  const bagRef = useRef<THREE.Group>(null);
-  const strapF = useRef<THREE.Group>(null);
-  const strapB = useRef<THREE.Group>(null);
-  const flap = useRef<THREE.Group>(null);
   const phone = useRef<THREE.Group>(null);
   const phoneLight = useRef<THREE.PointLight>(null);
   const reelHand = useRef<THREE.Group>(null);
-  const st = useRef({ phase: 0, last: new THREE.Vector3(), init: false, headYaw: 0, headPitch: 0 });
+  const st = useRef({ phase: 0, last: new THREE.Vector3(), init: false, headYaw: 0, headPitch: 0, ear: 0, phoneTurn: Math.PI });
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const d = drive.current;
     const s = st.current;
-    const { body, rig, scanR, scanL } = built;
+    const { body, rig, hands } = built;
     const t = d.time;
     // ── where she stands, and the gait from how far she moved ──
     if (!s.init || d.pos.distanceTo(s.last) > 1.5) {
@@ -345,9 +223,6 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
     const sw = Math.sin(s.phase);
 
     rig.reset();
-    // her own hands are replaced by the scan: folded away into the wrists
-    rig.bone('RightHand').scale.setScalar(1e-3);
-    rig.bone('LeftHand').scale.setScalar(1e-3);
     // ── legs: the stride; hips bob and sway ──
     rig.turn('LeftUpLeg', AXIS.X, -sw * amp);
     rig.turn('RightUpLeg', AXIS.X, sw * amp);
@@ -355,13 +230,14 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
     rig.turn('RightLeg', AXIS.X, Math.max(0, sw) * amp * 1.3 + 0.04);
     rig.turn('LeftFoot', AXIS.X, -Math.max(0, -sw) * amp * 0.5);
     rig.turn('RightFoot', AXIS.X, -Math.max(0, sw) * amp * 0.5);
-    const hips = rig.bone('Hips');
-    hips.position.y += ((-0.01 + Math.abs(Math.cos(s.phase)) * (running ? 0.026 : 0.014) * Math.min(1, amp * 2)) / SCALE);
+    // the kurti's side panels go with her thighs
+    followLegs(rig, 'Kurti', -sw * amp, sw * amp);
+    rig.shift('Hips', tmp.set(0, (-0.01 + Math.abs(Math.cos(s.phase)) * (running ? 0.026 : 0.014) * Math.min(1, amp * 2)) / SCALE, 0));
     rig.turn('Hips', AXIS.Y, sw * 0.07 * amp);
     // standing, her weight drifts slowly from foot to foot, the spine answering it
     const still = 1 - Math.min(1, d.speed / 0.4);
     const shift = (Math.sin(t * 0.7) * 0.7 + Math.sin(t * 0.29 + 2) * 0.3) * still;
-    hips.position.x += (shift * 0.007) / SCALE;
+    rig.shift('Hips', tmp.set((shift * 0.007) / SCALE, 0, 0));
     rig.turn('Hips', AXIS.Z, shift * 0.014);
     rig.turn('Spine1', AXIS.Z, -shift * 0.012);
     // ── breathing, lean, sobs ──
@@ -399,6 +275,28 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
 
     // ── arms: IK to the wrist goals; otherwise hanging and swinging with the walk ──
     const bodyQ = body.getWorldQuaternion(tmpQ2);
+    // the phone at her ear: from where her head is now, the wrist and the hand's frame that put it there
+    const earHold = () => {
+      const head = rig.bone('Head');
+      const turn = head.getWorldQuaternion(new THREE.Quaternion()).multiply(rig.restWorldQ(head, new THREE.Quaternion()).invert());
+      const toW = (v: THREE.Vector3) => v.applyQuaternion(bodyQ).applyQuaternion(turn);
+      const ear = rig.at('Head', new THREE.Vector3()).add(toW(EAR.clone().sub(rig.restAt('Head')).multiplyScalar(SCALE)));
+      const up = toW(PHONE_UP.clone());
+      const toHead = toW(new THREE.Vector3(1, 0, 0));
+      toHead.addScaledVector(up, -toHead.dot(up)).normalize();
+      // the speaker (1.6 cm from the top) on the ear canal, the screen just outside her hair
+      const centre = ear.addScaledVector(up, -(0.075 - tn('spk', 0.016))).addScaledVector(toHead, -tn('eo', 0.05));
+      // the fingers lie back from the phone's length, towards the back of her head
+      const fingers = up.clone().applyAxisAngle(toHead, -tn('fb', 0.45));
+      const y = fingers.clone().negate();
+      const z = toHead;
+      const x = new THREE.Vector3().crossVectors(y, z);
+      const q = new THREE.Quaternion().setFromRotationMatrix(tmpM.makeBasis(x, y, z));
+      const wristW = centre.clone().addScaledVector(fingers, PHONE_AT_EAR.y).addScaledVector(z, -PHONE_AT_EAR.z);
+      // the phone turned in the hand so its top runs along `up`
+      const turnIn = Math.atan2(-up.dot(x), up.dot(y));
+      return { wristW, q, turnIn };
+    };
     const readRoll = d.phoneVisible && d.handR?.face ? tn('roll', 0.75) : 0;
     const arm = (side: -1 | 1, goal: HandGoal | null, wrist: THREE.Group | null) => {
       const P = side < 0 ? 'Right' : 'Left';
@@ -410,6 +308,9 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
       const tr = d.tremble * 0.005;
       const at = g.at.clone().add(new THREE.Vector3(wobble(t * 11, side * 3) * tr, wobble(t * 13, side * 5) * tr, wobble(t * 9, side * 7) * tr));
       const target = body.localToWorld(at);
+      const ear = side < 0 ? (g.ear ?? 0) : 0;
+      const hold = ear > 0 ? earHold() : null;
+      if (hold) target.lerp(hold.wristW, ear);
       const pole = g.pole.clone().applyQuaternion(bodyQ);
       const w = rig.limb(`${P}Arm`, `${P}ForeArm`, `${P}Hand`, target, pole, ELBOW_BACK);
       const elbow = rig.at(`${P}ForeArm`, new THREE.Vector3());
@@ -440,21 +341,29 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
       if (roll) y.applyAxisAngle(z, roll);
       x = new THREE.Vector3().crossVectors(y, z);
       const wq = new THREE.Quaternion().setFromRotationMatrix(tmpM.makeBasis(x, y, z));
+      if (hold) {
+        wq.slerp(hold.q, ear);
+        y = new THREE.Vector3(0, 1, 0).applyQuaternion(wq);
+        z = new THREE.Vector3(0, 0, 1).applyQuaternion(wq);
+      }
+      if (side < 0) {
+        s.ear = ear;
+        // (the hand's roll while reading, undone; or the turn that lays it along her cheek)
+        const base = Math.PI - readRoll;
+        s.phoneTurn = hold ? base + Math.atan2(Math.sin(hold.turnIn - base), Math.cos(hold.turnIn - base)) * ear : base;
+      }
+      // her own hand turned to that frame; the props ride in the same frame at the wrist
+      hands.orient(P, y.clone().negate(), z);
       if (wrist) {
         wrist.position.copy(body.worldToLocal(w.clone()));
         wrist.quaternion.copy(bodyQ).invert().multiply(wq);
         wrist.updateMatrixWorld(true);
-        // the scan's bit of forearm follows the real forearm
-        const scan = side < 0 ? scanR : scanL;
-        const mesh = scan.object.children[0].children[0];
-        const dirLocal = elbow.clone().sub(w).transformDirection(tmpM.copy(mesh.matrixWorld).invert()).normalize();
-        scan.fore.quaternion.setFromUnitVectors(FORE_REST, dirLocal);
       }
     };
     arm(-1, d.handR, wristR.current);
     arm(1, d.handL, wristL.current);
-    scanR.pose({ ...d.gripR, tense: (d.gripR.tense ?? 0) + d.tremble * 0.04 * (1 + wobble(t * 8, 2)) });
-    scanL.pose({ ...d.gripL, tense: (d.gripL.tense ?? 0) + d.tremble * 0.04 * (1 + wobble(t * 8, 9)) });
+    hands.pose('Right', { ...d.gripR, tense: (d.gripR.tense ?? 0) + d.tremble * 0.04 * (1 + wobble(t * 8, 2)) });
+    hands.pose('Left', { ...d.gripL, tense: (d.gripL.tense ?? 0) + d.tremble * 0.04 * (1 + wobble(t * 8, 9)) });
 
     // ── her face: blinks, fear, tears, words; her eyes on what she looks at ──
     const fear = THREE.MathUtils.clamp(d.tremble, 0, 1);
@@ -482,35 +391,14 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
         rig.aim(b, AXIS.Z, AXIS.Y, dir, tmp.set(0, 1, 0));
       }
     }
-    const nk = rig.at('Neck2', tmp).add(tmp2.set(0, tn('cy', 0.02), 0));
-    built.clip.uClip.value.set(nk.x, nk.y, nk.z, d.fp ? tn('cr', 0.17) : 0);
-    for (const n of HEAD_PARTS) {
-      const m = rig.meshes[n];
-      if (m) m.visible = !d.fp;
-    }
+    const nk = rig.at('Head', tmp).add(tmp2.set(0, tn('cy', 0.035), 0));
+    built.clip.uClip.value.set(nk.x, nk.y, nk.z, d.fp ? tn('cr', 0.175) : 0);
 
-    // ── props: the bag at her left hip, its strap across her ──
-    body.updateMatrixWorld(true);
-    if (bagRef.current) {
-      const h = body.worldToLocal(rig.at('Hips', tmp));
-      bagRef.current.position.set(h.x + 0.2, h.y - 0.05, h.z + 0.05);
-      bagRef.current.rotation.y = -0.32;
-    }
-    if (strapF.current && strapB.current && bagRef.current) {
-      // over the top of her right shoulder (between the collarbone and the joint), clear of her neck
-      const sh = body.worldToLocal(rig.at('RightShoulder', new THREE.Vector3()).lerp(rig.at('RightArm', tmp), 0.65)).add(new THREE.Vector3(0, tn('sy', 0.07), tn('sz', -0.01)));
-      const chest = body.worldToLocal(rig.at('Spine2', new THREE.Vector3())).add(new THREE.Vector3(0.02, -0.06, 0.125));
-      const back = body.worldToLocal(rig.at('Spine2', new THREE.Vector3())).add(new THREE.Vector3(0.02, -0.06, -0.12));
-      const bag = bagRef.current.position.clone().add(new THREE.Vector3(0.0, 0.1, 0));
-      band(strapF.current, sh, chest, bag);
-      band(strapB.current, sh, back, bag);
-    }
-    if (flap.current) flap.current.rotation.x = -d.bagOpen * 2.1;
     if (phone.current) {
       phone.current.visible = d.phoneVisible;
-      phone.current.position.set(tn('px', 0), tn('py', -0.105), tn('pz', 0.03));
-      // turned back against the hand's roll, so it stays upright in the cradle
-      phone.current.rotation.z = Math.PI - readRoll;
+      phone.current.position.set(tn('px', 0), THREE.MathUtils.lerp(tn('py', -0.105), PHONE_AT_EAR.y, s.ear), tn('pz', 0.03));
+      // turned back against the hand's roll, so it stays upright in the cradle; at her ear, along her cheek
+      phone.current.rotation.z = s.phoneTurn;
     }
     screen.set(d.phone);
     // kept under the bloom threshold, so the text on it stays sharp
@@ -561,9 +449,8 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
 
   return (
     <primitive object={built.body}>
-      {/* the right hand and the phone */}
+      {/* the phone in her right hand */}
       <group ref={wristR}>
-        <primitive object={built.scanR.object} />
         {/* the phone on her palm and fingers: its top towards her fingertips, the screen facing out of the palm */}
         <group ref={phone} position={[0.0, -0.105, 0.03]} rotation={[0, 0, Math.PI]} visible={false}>
           <mesh material={mats.phone} castShadow>
@@ -575,58 +462,13 @@ export function CineAditi({ drive, anchors }: { drive: React.MutableRefObject<Ad
           <pointLight ref={phoneLight} color="#bcd2ff" intensity={0} distance={1.2} decay={2} position={[0, 0, 0.14]} />
         </group>
       </group>
-      {/* the left hand and the reel: its lower rim across the base of her fingers, the fingers up its back, the thumb on its face */}
+      {/* the reel in her left hand: off the palm by the fingers' thickness, the fingers up its back, its rim in
+          the web of her thumb and the thumb over its face (measured so no joint is inside it) */}
       <group ref={wristL}>
-        <primitive object={built.scanL.object} />
-        <group ref={reelHand} position={[0.05, -0.11, 0.024]} rotation={[0, 0, Math.PI]} visible={false}>
+        <group ref={reelHand} position={[0.057, -0.139, 0.036]} rotation={[0, 0, Math.PI]} visible={false}>
           {reel(true)}
         </group>
       </group>
-      {/* the leather sling bag on her left hip, its flap hinged at the top */}
-      <group ref={bagRef}>
-        {/* a soft leather body, rounded at every edge, its dark lining showing at the mouth */}
-        <mesh material={mats.bag} geometry={bagGeo.body} castShadow />
-        <mesh material={mats.lining} position={[0, 0.0957, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.222, 0.066]} />
-        </mesh>
-        <group ref={flap} position={[0, 0.097, -0.04]}>
-          <mesh material={mats.bag} geometry={bagGeo.lid} position={[0, 0.004, 0.044]} castShadow />
-          <mesh material={mats.bag} geometry={bagGeo.front} position={[0, -0.05, 0.089]} castShadow />
-          {/* the buckle: a brass frame on a leather tab */}
-          <mesh material={mats.strap} position={[0, -0.095, 0.094]}>
-            <boxGeometry args={[0.026, 0.05, 0.004]} />
-          </mesh>
-          <mesh material={mats.brass} position={[0, -0.104, 0.097]}>
-            <torusGeometry args={[0.012, 0.0022, 6, 20]} />
-          </mesh>
-        </group>
-      </group>
-      {/* the bag's strap, from her right shoulder across her chest (and her back) to the bag */}
-      {[strapF, strapB].map((r, i) => (
-        <group key={i} ref={r}>
-          {[0, 1].map((j) => (
-            <mesh key={j} material={mats.strap} castShadow>
-              <boxGeometry args={[0.032, 1, 0.006]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
     </primitive>
   );
-}
-
-/** the scan's forearm direction at rest (from the wrist towards the elbow), in its own space */
-const FORE_REST = new THREE.Vector3(-0.07, -9.5, -1.0).normalize();
-
-/** lay a two-piece strap (children of `g`) through three points in body space */
-function band(g: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
-  const pieces = g.children as THREE.Mesh[];
-  [[a, b], [b, c]].forEach(([p, q], i) => {
-    const m = pieces[i];
-    const dir = tmp.subVectors(q, p);
-    const len = dir.length();
-    m.position.copy(p).addScaledVector(dir, 0.5);
-    m.scale.set(1, len, 1);
-    m.quaternion.setFromUnitVectors(AXIS.Y, dir.normalize());
-  });
 }

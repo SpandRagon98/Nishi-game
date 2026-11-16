@@ -20,10 +20,13 @@ type Bed = { gain: GainNode; stop: () => void };
 class CineSound {
   private out: GainNode | null = null;
   private late: GainNode | null = null;
+  private talk: GainNode | null = null;
   private beds: Record<string, Bed> = {};
   private live = new Set<AudioScheduledSourceNode>();
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private nextBreath = 0;
+  /** the night is ducked until this (audio clock) while a voice on the phone speaks */
+  private duckUntil = 0;
   private ringing = false;
   private ringTimer = 0;
 
@@ -41,7 +44,18 @@ class CineSound {
     this.out.connect(audio.buses.ambience);
     // after the scene has faded out: the scream and the narration
     this.late = ctx.createGain();
-    this.late.connect(audio.buses.ambience);
+    this.late.connect(audio.buses.dialogue);
+    // the spoken lines: on the dialogue bus (the player's Dialogue slider), not lost in the ambience
+    this.talk = ctx.createGain();
+    this.talk.connect(audio.buses.dialogue);
+    // started without a tap (autoplay): the browser holds the sound until the first tap or key
+    if (ctx.state !== 'running') {
+      const go = () => {
+        audio.unlock();
+        if (ctx.state === 'running') for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, go, true);
+      };
+      for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, go, true);
+    }
     this.beds.station = this.stationBed();
     this.beds.wind = this.windBed();
     this.beds.hum = this.humBed();
@@ -241,7 +255,9 @@ class CineSound {
     const ctx = this.ctx;
     if (!ctx || !this.out) return;
     const now = ctx.currentTime;
-    const set = (k: string, v: number) => this.beds[k]?.gain.gain.setTargetAtTime(v, now, k === 'station' ? 0.012 : 0.25);
+    // while anyone speaks, the night (wind, hum, static, the drone) draws back so every word carries
+    const duck = now < this.duckUntil ? 0.3 : 1;
+    const set = (k: string, v: number) => this.beds[k]?.gain.gain.setTargetAtTime(k === 'station' ? v : v * duck, now, k === 'station' ? 0.012 : 0.2);
     // the station is cut dead the instant the door slams
     set('station', t < SLAM ? 0.5 * ramp(t, 0, 0.6) : 0);
     // silence, then the night comes back in: wind, the hum
@@ -253,6 +269,7 @@ class CineSound {
     set('electric', 0.06 * window4(t, 44.4, 44.8, 47.5, 50.5));
     // the master: the reveal fades everything to nothing
     this.out.gain.setTargetAtTime(1 - ramp(t, FADE_ALL[0], FADE_ALL[1]), now, 0.1);
+    this.talk?.gain.setTargetAtTime(1 - ramp(t, FADE_ALL[0], FADE_ALL[1]), now, 0.1);
     // her breathing, paced by the plan
     if (playing && t >= this.nextBreath) {
       const b = plan.breath(t);
@@ -278,6 +295,7 @@ class CineSound {
       }
     }
     this.live.clear();
+    this.duckUntil = 0;
     this.stopRing();
     this.nextBreath = t + 0.3;
   }
@@ -378,14 +396,23 @@ class CineSound {
   /** a narration line over the black: close, dry */
   narrate(id: string) {
     const url = voiceUrl(id);
-    if (url && this.late) void this.play(url, { into: this.late, gain: 0.95 });
+    if (url && this.late) void this.play(url, { into: this.late, gain: 1.3 });
   }
 
-  /** a line of dialogue (a recorded take when there is one) */
+  /** the night is held down while a line of `url` is spoken */
+  private duckFor(url: string) {
+    void this.buffer(url).then((b) => {
+      if (b && this.ctx) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime + b.duration + 0.3);
+    });
+  }
+
+  /** a line of dialogue (a recorded take when there is one), on the dialogue bus with the night ducked
+   * under it; down the phone, louder than her own voice (it is at her ear) */
   voice(id: string, o: { phone?: boolean } = {}) {
     const url = voiceUrl(id);
-    if (!url) return false;
-    void this.play(url, o.phone ? { gain: 0.95, pan: -0.15 } : { gain: 1 });
+    if (!url || !this.talk) return false;
+    this.duckFor(url);
+    void this.play(url, o.phone ? { gain: 1.7, pan: -0.12, into: this.talk } : { gain: 1.5, into: this.talk });
     return true;
   }
 

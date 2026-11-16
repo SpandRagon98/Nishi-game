@@ -8,7 +8,7 @@ import { CineScene } from './Scene';
 import { END, makeTimeline, type Overlay } from './script';
 import { sound } from './sound';
 
-/** if the cutscene cannot load (its models are kept out of the repo), the game goes straight on to its end screen */
+/** if the cutscene cannot play (no WebGL, a failed build), the game goes straight on to its end screen */
 class SkipOnError extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

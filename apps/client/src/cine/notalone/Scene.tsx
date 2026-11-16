@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { SoftShadows } from '@react-three/drei';
-import { Bloom, EffectComposer, Noise, SMAA, Vignette } from '@react-three/postprocessing';
+import { Bloom, ChromaticAberration, EffectComposer, Noise, SMAA, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, DepthOfFieldEffect } from 'postprocessing';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -11,7 +11,13 @@ import { CineAditi, makeDrive } from './aditi';
 import { breathPlan, direct, lensAt, makeAnchors, makeLens, type Lens, type Overlay } from './script';
 import { GroundMist, LightShafts, NightLight, StationSet, makeSetDrive } from './set';
 import { MotionBlurEffect } from './motionblur';
+import { loadPerson } from './cast';
 import { sound } from './sound';
+
+const CA_OFFSET = new THREE.Vector2(0.0011, 0.0007);
+
+// fetch the people as soon as this code is here (about 1 MB each, decoded off the page's thread)
+for (const k of ['aditi', 'ma', 'child'] as const) void loadPerson(k);
 
 const MIST = '#1b272c';
 const WARM = [5, 20, 31, 46, 56, 66, 76, 88, 96, 118, 127, 129, 0];
@@ -81,6 +87,10 @@ function Director({ tl, overlay, lens }: { tl: Timeline; overlay: Overlay; lens:
     camera.position.copy(c.pos);
     if (lens.fp) camera.lookAt(tmpV.copy(c.pos).add(dir.current));
     else camera.lookAt(c.look);
+    // knocked off the aim: breath, tremble, jolts (not smoothed: a jolt is sudden)
+    camera.rotateX(lens.pitch);
+    camera.rotateY(lens.yaw);
+    camera.rotateZ(lens.roll);
     // dev QA: window.__cineCam = { pos: [x, y, z], look: [x, y, z] } views the set from anywhere
     const fc = import.meta.env.DEV ? (window as unknown as { __cineCam?: { pos: number[]; look: number[] } }).__cineCam : undefined;
     if (fc) {
@@ -128,6 +138,8 @@ function CineEffects({ lens, dof: withDof }: { lens: Lens; dof: boolean }) {
       <primitive object={blur} dispose={null} />
       <Bloom intensity={0.6} luminanceThreshold={0.72} luminanceSmoothing={0.2} mipmapBlur levels={5} />
       <primitive object={grade} dispose={null} />
+      {/* a real lens: colour fringes towards the edges of the frame, none at the centre */}
+      <ChromaticAberration offset={CA_OFFSET} radialModulation modulationOffset={0.3} />
       <Noise blendFunction={BlendFunction.MULTIPLY} opacity={0.2} />
       <Vignette offset={0.2} darkness={0.82} eskil={false} />
       <SMAA />

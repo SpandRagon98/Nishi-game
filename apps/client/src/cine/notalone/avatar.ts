@@ -1,17 +1,12 @@
 import * as THREE from 'three';
 
 /**
- * The downloaded character models (Avaturn avatars: a Mixamo skeleton with finger bones, ARKit face
- * blendshapes), converted to GLB by scratch tooling and kept in ./models (git-ignored: third-party
- * licences, see the preview's credits). This is the posing kit the cutscene drives them with:
- * rest pose bookkeeping, turns about the body's own axes, aiming a bone, a two-bone arm, faces.
+ * The posing kit the cutscene drives its people with (cast.ts: their main bones carry Mixamo names,
+ * with twist bones between them): rest pose bookkeeping, turns about the body's own axes, aiming a
+ * bone, a two-bone arm, faces.
  *
  * Body space: the model faces +z, her left is +x, y up (the same as the script's body space).
  */
-// (built from the module's own address: Vite would rewrite a URL template with import.meta into a one-level glob)
-const MODELS = import.meta.url.replace(/[^/]*$/, '') + 'models/';
-export const modelUrl = (path: string) => MODELS + path;
-
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const tq = new THREE.Quaternion();
@@ -22,53 +17,6 @@ const tv = new THREE.Vector3();
 const tv2 = new THREE.Vector3();
 const tv3 = new THREE.Vector3();
 
-export interface MaterialSpec {
-  map?: THREE.Texture;
-  normal?: THREE.Texture;
-  color?: THREE.ColorRepresentation;
-  rough?: number;
-  /** skin: a soft sheen at grazing angles */
-  skin?: boolean;
-  /** cut-out cards (hair) */
-  cutout?: boolean;
-  /** see-through gloss (the cornea over the eye) */
-  glass?: boolean;
-}
-
-/** textures loaded through R3F's cache are shared; colour maps are sRGB, everything else linear */
-export function prepTextures(list: THREE.Texture[], srgb: boolean[]) {
-  list.forEach((t, i) => {
-    t.colorSpace = srgb[i] ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = 4;
-    t.needsUpdate = true;
-  });
-}
-
-const maps = (s: MaterialSpec) => ({ ...(s.map ? { map: s.map } : {}), ...(s.normal ? { normalMap: s.normal } : {}) });
-
-export function makeMaterial(s: MaterialSpec): THREE.Material {
-  if (s.glass) return new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.02, transmission: 0, transparent: true, opacity: 0.12, depthWrite: false });
-  if (s.skin) {
-    return new THREE.MeshPhysicalMaterial({
-      ...maps(s), color: s.color ?? '#ffffff', roughness: s.rough ?? 0.55,
-      sheen: 0.35, sheenColor: new THREE.Color('#b8644a'), sheenRoughness: 0.45, normalScale: new THREE.Vector2(0.8, 0.8),
-      // a faint oily film over the skin, and a softer specular than plastic
-      clearcoat: 0.07, clearcoatRoughness: 0.42, specularIntensity: 0.55,
-    });
-  }
-  if (s.cutout) {
-    // hair (and lashes): strands catch a soft sheen along their length instead of a flat diffuse
-    return new THREE.MeshPhysicalMaterial({
-      ...maps(s), color: s.color ?? '#ffffff', roughness: s.rough ?? 0.62, alphaTest: 0.42, side: THREE.DoubleSide,
-      sheen: 0.55, sheenColor: new THREE.Color('#5a4a3c'), sheenRoughness: 0.32, specularIntensity: 0.6,
-    });
-  }
-  return new THREE.MeshStandardMaterial({
-    ...maps(s), color: s.color ?? '#ffffff', roughness: s.rough ?? 0.85,
-    alphaTest: s.cutout ? 0.42 : 0, transparent: false, side: s.cutout ? THREE.DoubleSide : THREE.FrontSide,
-  });
-}
-
 /** a posable instance of a skinned model */
 export class Rig {
   readonly bones: Record<string, THREE.Bone> = {};
@@ -78,6 +26,10 @@ export class Rig {
   private restS = new Map<THREE.Bone, THREE.Vector3>();
   /** each bone's rotation in body space at rest */
   private restBQ = new Map<THREE.Bone, THREE.Quaternion>();
+  /** each bone's position in model space at rest */
+  private restMP = new Map<THREE.Bone, THREE.Vector3>();
+  /** a face made of bones: called for every shape (cast.ts `faceRig`) */
+  face: ((name: string, v: number) => void) | null = null;
   private morphs: { mesh: THREE.SkinnedMesh; dict: Record<string, number> }[] = [];
 
   /** `model` is the loaded scene; `body` is the group it sits in (placed and turned by the caller) */
@@ -98,8 +50,10 @@ export class Rig {
       this.restP.set(b, b.position.clone());
       this.restS.set(b, b.scale.clone());
       const q = new THREE.Quaternion();
-      tm.multiplyMatrices(inv, b.matrixWorld).decompose(tv, q, tv2);
+      const p = new THREE.Vector3();
+      tm.multiplyMatrices(inv, b.matrixWorld).decompose(p, q, tv2);
       this.restBQ.set(b, q);
+      this.restMP.set(b, p);
     }
   }
 
@@ -120,6 +74,22 @@ export class Rig {
 
   restPos(name: string) {
     return this.restP.get(this.bone(name))!;
+  }
+
+  /** where a bone is at rest, in model space (a copy) */
+  restAt(name: string) {
+    return this.restMP.get(this.bone(name))!.clone();
+  }
+
+  restQuat(b: THREE.Bone) {
+    return this.restQ.get(b)!;
+  }
+
+  /** move a bone by `by` (in the body's axes at rest, model units) on top of its current pose */
+  shift(name: string, by: THREE.Vector3) {
+    const b = this.bone(name);
+    const pq = b.parent && this.restBQ.get(b.parent as THREE.Bone);
+    b.position.add(pq ? tv.copy(by).applyQuaternion(tq.copy(pq).invert()) : by);
   }
 
   /** turn a bone about one of the body's axes (as it was at rest), on top of its current pose */
@@ -165,8 +135,9 @@ export class Rig {
     const U = this.bone(upper);
     const Lw = this.bone(lower);
     const E = this.bone(end);
-    const a = this.restP.get(Lw)!.length() * this.modelScale();
-    const bl = this.restP.get(E)!.length() * this.modelScale();
+    // (measured at rest between the joints: twist bones may sit between them)
+    const a = this.restMP.get(Lw)!.distanceTo(this.restMP.get(U)!) * this.modelScale();
+    const bl = this.restMP.get(E)!.distanceTo(this.restMP.get(Lw)!) * this.modelScale();
     const S = U.getWorldPosition(new THREE.Vector3());
     const d = new THREE.Vector3().subVectors(target, S);
     const len = THREE.MathUtils.clamp(d.length(), Math.abs(a - bl) + 1e-3, (a + bl) * 0.999);
@@ -187,9 +158,9 @@ export class Rig {
     return wrist;
   }
 
-  /** body-space direction from bone `a` to its child `b` at rest */
+  /** body-space direction from bone `a` to its descendant `b` at rest */
   private bodyDirOf(a: THREE.Bone, b: THREE.Bone) {
-    return b.userData.restDir ?? (b.userData.restDir = this.restP.get(b)!.clone().applyQuaternion(this.restBQ.get(a)!).normalize());
+    return b.userData.restDir ?? (b.userData.restDir = this.restMP.get(b)!.clone().sub(this.restMP.get(a)!).normalize());
   }
 
   /** the model's own scale (bones are in model units) */
@@ -197,8 +168,9 @@ export class Rig {
     return this.model.getWorldScale(tv).x / this.body.getWorldScale(tv2).x;
   }
 
-  /** a face blendshape, on every mesh that has it (head, lashes, teeth) */
+  /** a face shape: the face's bones for it, and a blendshape on every mesh that has it */
   morph(name: string, v: number) {
+    this.face?.(name, v);
     for (const { mesh, dict } of this.morphs) {
       const i = dict[name];
       if (i !== undefined) mesh.morphTargetInfluences![i] = v;
