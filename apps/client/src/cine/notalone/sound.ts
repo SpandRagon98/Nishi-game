@@ -13,6 +13,13 @@ import { ramp, track, window4 } from '../timeline';
  */
 const VOICE = import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const voiceUrl = (id: string) => VOICE[`./voice/${id}.mp3`];
+// the voice files are fetched as soon as this code loads, not on Play: if the connection drops later
+// (the dev server stopped, a phone loses signal) the lines are already here; a failure says so
+const load = (url: string) =>
+  fetch(url)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .catch((e) => (console.warn('[nishi] a cutscene sound did not load', url, e), null));
+const EARLY = new Map(Object.values(VOICE).map((url) => [url, load(url)]));
 export const hasVoice = (id: string) => !!voiceUrl(id);
 
 type Bed = { gain: GainNode; stop: () => void };
@@ -70,7 +77,10 @@ class CineSound {
   private buffer(url: string) {
     let p = this.buffers.get(url);
     if (!p) {
-      p = fetch(url).then((r) => r.arrayBuffer()).then((b) => this.ctx!.decodeAudioData(b)).catch(() => null);
+      p = (EARLY.get(url) ?? load(url))
+        .then((b) => b ?? load(url)) // one retry
+        .then((b) => b && this.ctx!.decodeAudioData(b.slice(0)))
+        .catch((e) => (console.warn('[nishi] a cutscene sound could not be decoded', url, e), null));
       this.buffers.set(url, p);
     }
     return p;
