@@ -1,0 +1,392 @@
+{
+ "dr_k_hogg": {
+  "who": "kabir",
+  "text": "হগ মার্কেট... এত রাতে? ঠিক আছে। শক্ত করে বোস।",
+  "score": 1.17,
+  "secs": 3.6,
+  "syl": 0.42,
+  "voiced": 0.44,
+  "f0": 97,
+  "rate": 5.8
+ },
+ "dr_a_sudder": {
+  "who": "aditi",
+  "text": "সদর স্ট্রিট ধরে চলো, তারপর চৌরঙ্গী।",
+  "score": 1.23,
+  "secs": 3.17,
+  "syl": 0.43,
+  "voiced": 0.63,
+  "f0": 219,
+  "rate": 6.0
+ },
+ "dr_a_horn": {
+  "who": "aditi",
+  "text": "পেছনের ট্রাকটা... এত হর্ন দিচ্ছে কেন?",
+  "score": 1.27,
+  "secs": 3.02,
+  "syl": 0.47,
+  "voiced": 0.63,
+  "f0": 233,
+  "rate": 6.0
+ },
+ "dr_k_empty": {
+  "who": "kabir",
+  "text": "রাস্তা তো ফাঁকা! পাশ কাটিয়ে যাচ্ছে না কেন?",
+  "score": 1.15,
+  "secs": 2.71,
+  "syl": 0.52,
+  "voiced": 0.33,
+  "f0": 97,
+  "rate": 6.3
+ },
+ "dr_a_ram": {
+  "who": "aditi",
+  "text": "কবীর! ও আমাদের ধাক্কা মারছে!",
+  "score": 1.27,
+  "secs": 2.16,
+  "syl": 0.47,
+  "voiced": 0.64,
+  "f0": 204,
+  "rate": 6.5
+ },
+ "dr_k_hold": {
+  "who": "kabir",
+  "text": "ধরে থাক!",
+  "score": 0.04,
+  "secs": 1.51,
+  "syl": 0.46,
+  "voiced": 0.07,
+  "f0": 0,
+  "rate": 2.6
+ },
+ "dr_a_nobody": {
+  "who": "aditi",
+  "text": "ড্রাইভারের সিটে... কেউ নেই।",
+  "score": 1.2,
+  "secs": 2.52,
+  "syl": 0.4,
+  "voiced": 0.54,
+  "f0": 229,
+  "rate": 4.8
+ },
+ "dr_k_faster": {
+  "who": "kabir",
+  "text": "আরও জোরে... আরও জোরে চল!",
+  "score": 1.15,
+  "secs": 2.12,
+  "syl": 0.55,
+  "voiced": 0.3,
+  "f0": 109,
+  "rate": 5.7
+ },
+ "dr_k_gone": {
+  "who": "kabir",
+  "text": "চলে গেল... কোথায় গেল ওটা?",
+  "score": 1.22,
+  "secs": 2.33,
+  "syl": 0.42,
+  "voiced": 0.52,
+  "f0": 96,
+  "rate": 4.7
+ },
+ "dr_a_left": {
+  "who": "aditi",
+  "text": "ডানদিকে, লিন্ডসে স্ট্রিট।",
+  "score": 1.14,
+  "secs": 2.2,
+  "syl": 0.34,
+  "voiced": 0.5,
+  "f0": 211,
+  "rate": 5.5
+ },
+ "dr_a_tower": {
+  "who": "aditi",
+  "text": "ওই যে... ঘড়ির টাওয়ার।",
+  "score": 1.21,
+  "secs": 2.36,
+  "syl": 0.41,
+  "voiced": 0.58,
+  "f0": 227,
+  "rate": 4.2
+ },
+ "dr_k_time": {
+  "who": "kabir",
+  "text": "তিনটে বেজে দশ।",
+  "score": 1.13,
+  "secs": 2.0,
+  "syl": 0.54,
+  "voiced": 0.29,
+  "f0": 111,
+  "rate": 3.5
+ },
+ "dr_k_careful": {
+  "who": "kabir",
+  "text": "সাবধানে!",
+  "score": 1.11,
+  "secs": 1.48,
+  "syl": 0.42,
+  "voiced": 0.39,
+  "f0": 99,
+  "rate": 2.7
+ },
+ "dv_a_sudder": {
+  "who": "aditi",
+  "text": "সদর স্ট্রিট ধরে সোজা চল, তারপর চৌরঙ্গী।",
+  "score": 1.26,
+  "secs": 3.44,
+  "syl": 0.46,
+  "voiced": 0.66,
+  "f0": 228,
+  "rate": 6.1
+ },
+ "dv_k_day": {
+  "who": "kabir",
+  "text": "দিনের বেলা এই রাস্তায় পা ফেলার জায়গা থাকে না।",
+  "score": 1.14,
+  "secs": 3.34,
+  "syl": 0.43,
+  "voiced": 0.41,
+  "f0": 103,
+  "rate": 6.3
+ },
+ "dv_a_city": {
+  "who": "aditi",
+  "text": "মা বলত, রাত তিনটের পর শহরটা আর আমাদের থাকে না।",
+  "score": 1.25,
+  "secs": 4.31,
+  "syl": 0.45,
+  "voiced": 0.71,
+  "f0": 220,
+  "rate": 5.8
+ },
+ "dv_k_alone": {
+  "who": "kabir",
+  "text": "এত রাতে... ও একা দাঁড়িয়ে কী করছে?",
+  "score": 1.26,
+  "secs": 2.64,
+  "syl": 0.48,
+  "voiced": 0.48,
+  "f0": 102,
+  "rate": 5.3
+ },
+ "dv_a_who": {
+  "who": "aditi",
+  "text": "কে? কোথায়?",
+  "score": 1.12,
+  "secs": 1.64,
+  "syl": 0.4,
+  "voiced": 0.42,
+  "f0": 297,
+  "rate": 2.4
+ },
+ "dv_k_noone": {
+  "who": "kabir",
+  "text": "না... কেউ না। ভুল দেখলাম।",
+  "score": 1.21,
+  "secs": 2.44,
+  "syl": 0.41,
+  "voiced": 0.61,
+  "f0": 91,
+  "rate": 4.1
+ },
+ "dv_a_right": {
+  "who": "aditi",
+  "text": "এখান থেকে ডানদিকে।",
+  "score": 1.15,
+  "secs": 2.08,
+  "syl": 0.35,
+  "voiced": 0.51,
+  "f0": 265,
+  "rate": 4.3
+ },
+ "dv_k_look": {
+  "who": "kabir",
+  "text": "সামনে!",
+  "score": 0.9,
+  "secs": 1.25,
+  "syl": 0.26,
+  "voiced": 0.34,
+  "f0": 100,
+  "rate": 2.4
+ },
+ "dv_a_what": {
+  "who": "aditi",
+  "text": "কী হলো?",
+  "score": 1.06,
+  "secs": 1.39,
+  "syl": 0.33,
+  "voiced": 0.43,
+  "f0": 186,
+  "rate": 2.2
+ },
+ "dv_k_crossing": {
+  "who": "kabir",
+  "text": "একজন মহিলা... রাস্তা পার হচ্ছিল।",
+  "score": 1.22,
+  "secs": 2.87,
+  "syl": 0.44,
+  "voiced": 0.48,
+  "f0": 93,
+  "rate": 5.6
+ },
+ "dv_a_empty": {
+  "who": "aditi",
+  "text": "কবীর... রাস্তায় কেউ নেই।",
+  "score": 1.25,
+  "secs": 2.36,
+  "syl": 0.45,
+  "voiced": 0.56,
+  "f0": 215,
+  "rate": 4.7
+ },
+ "dv_k_tree": {
+  "who": "kabir",
+  "text": "যাহ্... গাছ পড়ে রাস্তা বন্ধ।",
+  "score": 1.19,
+  "secs": 2.31,
+  "syl": 0.51,
+  "voiced": 0.39,
+  "f0": 95,
+  "rate": 5.2
+ },
+ "dv_a_round": {
+  "who": "aditi",
+  "text": "সোজা চল। হুমায়ুন প্লেস দিয়ে ঘুরে যাব।",
+  "score": 1.16,
+  "secs": 2.84,
+  "syl": 0.36,
+  "voiced": 0.69,
+  "f0": 215,
+  "rate": 6.0
+ },
+ "dv_a_bertram": {
+  "who": "aditi",
+  "text": "ডানদিকে... তারপর বার্ট্রাম স্ট্রিট দিয়ে নিচে।",
+  "score": 1.24,
+  "secs": 3.48,
+  "syl": 0.44,
+  "voiced": 0.58,
+  "f0": 211,
+  "rate": 6.0
+ },
+ "dv_a_quiet": {
+  "who": "aditi",
+  "text": "তুই হঠাৎ চুপ করে গেলি কেন?",
+  "score": 1.28,
+  "secs": 2.26,
+  "syl": 0.48,
+  "voiced": 0.65,
+  "f0": 229,
+  "rate": 5.8
+ },
+ "dv_k_sleep": {
+  "who": "kabir",
+  "text": "ঘুম হয়নি, তাই।",
+  "score": 1.11,
+  "secs": 2.08,
+  "syl": 0.4,
+  "voiced": 0.42,
+  "f0": 95,
+  "rate": 3.4
+ },
+ "dv_a_seeing": {
+  "who": "aditi",
+  "text": "তুই কিছু দেখছিস, তাই না?",
+  "score": 1.17,
+  "secs": 2.4,
+  "syl": 0.37,
+  "voiced": 0.6,
+  "f0": 259,
+  "rate": 4.6
+ },
+ "dv_k_road": {
+  "who": "kabir",
+  "text": "রাস্তা দেখছি, অদিতি।",
+  "score": 1.28,
+  "secs": 2.2,
+  "syl": 0.48,
+  "voiced": 0.5,
+  "f0": 91,
+  "rate": 4.1
+ },
+ "dv_a_left": {
+  "who": "aditi",
+  "text": "বাঁদিকে। ওটাই হগ মার্কেট।",
+  "score": 1.22,
+  "secs": 2.28,
+  "syl": 0.44,
+  "voiced": 0.48,
+  "f0": 202,
+  "rate": 5.3
+ },
+ "dv_a_tower": {
+  "who": "aditi",
+  "text": "ওই যে... ঘড়িটা।",
+  "score": 1.22,
+  "secs": 1.95,
+  "syl": 0.42,
+  "voiced": 0.7,
+  "f0": 244,
+  "rate": 3.1
+ },
+ "dv_k_time": {
+  "who": "kabir",
+  "text": "তিনটে চোদ্দ।",
+  "score": 1.19,
+  "secs": 2.04,
+  "syl": 0.47,
+  "voiced": 0.42,
+  "f0": 108,
+  "rate": 2.9
+ },
+ "dv_k_hair": {
+  "who": "kabir",
+  "text": "অদিতি... তোর মায়ের চুল কি খুব লম্বা ছিল?",
+  "score": 1.13,
+  "secs": 3.44,
+  "syl": 0.41,
+  "voiced": 0.43,
+  "f0": 110,
+  "rate": 5.2
+ },
+ "dv_a_how": {
+  "who": "aditi",
+  "text": "তুই কী করে জানলি?",
+  "score": 1.3,
+  "secs": 2.24,
+  "syl": 0.5,
+  "voiced": 0.64,
+  "f0": 239,
+  "rate": 3.6
+ },
+ "dv_a_easy": {
+  "who": "aditi",
+  "text": "আস্তে, কবীর!",
+  "score": 1.21,
+  "secs": 1.68,
+  "syl": 0.41,
+  "voiced": 0.59,
+  "f0": 228,
+  "rate": 3.6
+ },
+ "dv_k_roads": {
+  "who": "kabir",
+  "text": "এই রাস্তা কোনোদিন সারাবে না।",
+  "score": 1.28,
+  "secs": 2.32,
+  "syl": 0.48,
+  "voiced": 0.6,
+  "f0": 101,
+  "rate": 5.6
+ },
+ "dv_a_wrong": {
+  "who": "aditi",
+  "text": "ভুল রাস্তা, কবীর। ঘুরিয়ে নে।",
+  "score": 1.18,
+  "secs": 2.24,
+  "syl": 0.38,
+  "voiced": 0.65,
+  "f0": 204,
+  "rate": 5.4
+ }
+}

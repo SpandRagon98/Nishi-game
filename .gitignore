@@ -14,3 +14,32 @@ __pycache__/
 
 # Downloaded 3D models for the cutscene preview (third-party licences; kept out of the repo)
 apps/client/src/cine/notalone/models/
+
+# MakeHuman CC0 source assets for building Kabir (scripts/cast/build_kabir.py)
+.kabir-src/
+
+# The opening dream preview's models (the mother: a Sketchfab avatar; the ghost: an AI model; licences unchecked, kept out of the repo)
+apps/client/src/cine/story/dream/assets/
+
+# generated prologue video clips (scripts/dream/video)
+scripts/dream/video/out/
+
+# the night flat preview: furniture baked from the purchased soviet props pack (never in the repo)
+apps/client/preview/night-flat/media/
+
+# the tape cutscene preview: the rendered video (scripts/dream/video/cutscene2)
+apps/client/preview/the-tape/media/
+
+# Ma's Room preview: cutscene 3's render (scripts/dream/video/cutscene3)
+apps/client/preview/ma-room/media/
+
+# Remotion renders (far too big for git; rebuilt from each cutscene's README)
+scripts/dream/video/*/out/
+
+# working frames and reference images for the video pipeline (not game content)
+scripts/dream/video/game/
+scripts/dream/video/gemini/refs/
+scripts/dream/video/gemini/refs_c2/
+
+# Kabir's car model: source licence unchecked, kept out of the public repo
+apps/client/src/cine/story/road/assets/car.glb

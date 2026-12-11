@@ -58,7 +58,7 @@ export function person(kind: Kind): THREE.Object3D {
 }
 
 /** the materials as the exporter left them, set up for this night: alpha cards, soft skin */
-function prepare(root: THREE.Object3D) {
+export function prepare(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     const m = o as THREE.SkinnedMesh;

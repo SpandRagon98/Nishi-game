@@ -1,0 +1,225 @@
+{
+ "d_c_darao": {
+  "who": "child",
+  "text": "মা... দাঁড়াও!",
+  "score": 1.0,
+  "secs": 1.84,
+  "syl": 0.39,
+  "voiced": 0.31,
+  "f0": 265,
+  "rate": 2.2
+ },
+ "d_c_maamaa": {
+  "who": "child",
+  "text": "মা! মা!",
+  "score": -0.36,
+  "secs": 1.32,
+  "syl": 0.3,
+  "voiced": 0.34,
+  "f0": 615,
+  "rate": 1.5
+ },
+ "d_c_chhere": {
+  "who": "child",
+  "text": "মা... আমাকে ছেড়ে যেও না!",
+  "score": 1.18,
+  "secs": 2.35,
+  "syl": 0.38,
+  "voiced": 0.5,
+  "f0": 342,
+  "rate": 3.8
+ },
+ "d_aditi_abar": {
+  "who": "aditi_whisper",
+  "text": "আবার সেই স্বপ্ন...",
+  "score": 0.45,
+  "secs": 2.06,
+  "syl": 0.45,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 4.4
+ },
+ "d_m_aditi": {
+  "who": "mother",
+  "text": "অদিতি...",
+  "score": 0.27,
+  "secs": 1.76,
+  "syl": 0.34,
+  "voiced": 0.13,
+  "f0": 248,
+  "rate": 1.7
+ },
+ "d_m_shunte": {
+  "who": "mother",
+  "text": "আমার কথা শুনতে পাচ্ছিস?",
+  "score": 0.29,
+  "secs": 2.36,
+  "syl": 0.41,
+  "voiced": 0.38,
+  "f0": 276,
+  "rate": 5.1
+ },
+ "d_m_platform": {
+  "who": "mother",
+  "text": "প্ল্যাটফর্ম জিরো...",
+  "score": 0.09,
+  "secs": 2.48,
+  "syl": 0.34,
+  "voiced": 0.25,
+  "f0": 266,
+  "rate": 3.6
+ },
+ "d_m_314": {
+  "who": "mother",
+  "text": "রাত তিনটে চোদ্দো...",
+  "score": 0.98,
+  "secs": 2.37,
+  "syl": 0.5,
+  "voiced": 0.18,
+  "f0": 240,
+  "rate": 3.4
+ },
+ "d_pa": {
+  "who": "announcer",
+  "text": "Attention please. The last train will arrive on platform zero.",
+  "score": 1.0,
+  "heard": "Attention please, the last train will arrive on platform zero.",
+  "match": 1.0,
+  "f0": 271,
+  "pace": 2.25
+ },
+ "d_aditi_maa": {
+  "who": "aditi_whisper",
+  "text": "মা?",
+  "score": -0.26,
+  "secs": 1.28,
+  "syl": 0.24,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 0.8
+ },
+ "d_aditi_intro": {
+  "who": "aditi",
+  "text": "I'm Aditi. Twenty-seven years ago, my mother disappeared. And every night, she comes back.",
+  "score": 0.93,
+  "heard": "I'm Aditi. 27 years ago my mother disappeared and every night she comes back.",
+  "match": 0.93,
+  "f0": 213,
+  "pace": 2.32
+ },
+ "d_m_station": {
+  "who": "mother",
+  "text": "যদি তুই এটা শুনিস... আমি এখনও স্টেশনে আছি।",
+  "score": 0.99,
+  "secs": 3.56,
+  "syl": 0.37,
+  "voiced": 0.32,
+  "f0": 254,
+  "rate": 5.9
+ },
+ "d_m_map": {
+  "who": "mother",
+  "text": "ওটা কোনো ম্যাপে নেই। ওরা ওটা রেকর্ডিংয়ের জন্য বানিয়েছিল।",
+  "score": 1.08,
+  "secs": 4.36,
+  "syl": 0.35,
+  "voiced": 0.43,
+  "f0": 247,
+  "rate": 6.2
+ },
+ "d_m_copies": {
+  "who": "mother",
+  "text": "ও গলা নকল করে। আমারটাও করেছে।",
+  "score": 1.01,
+  "secs": 2.73,
+  "syl": 0.38,
+  "voiced": 0.33,
+  "f0": 232,
+  "rate": 5.9
+ },
+ "d_m_third": {
+  "who": "mother",
+  "text": "তিনবারের বার ডাকলে... সাড়া দিস না।",
+  "score": 0.16,
+  "secs": 2.96,
+  "syl": 0.32,
+  "voiced": 0.34,
+  "f0": 264,
+  "rate": 5.1
+ },
+ "d_aditi_callk": {
+  "who": "aditi",
+  "text": "I need to call Kabir.",
+  "score": 1.0,
+  "heard": "I need to call Kabir.",
+  "match": 1.0,
+  "f0": 222,
+  "pace": 2.34
+ },
+ "d_k_what": {
+  "who": "kabir",
+  "text": "Aditi? What happened? Are you okay?",
+  "score": 1.0,
+  "heard": "Aditi, what happened? Are you okay?",
+  "match": 1.0,
+  "f0": 113,
+  "pace": 2.38
+ },
+ "d_aditi_her": {
+  "who": "aditi",
+  "text": "It's her, Kabir. Ma's voice, on a tape. She says she's at Nishipur Junction. I'm going tonight.",
+  "score": 1.0,
+  "heard": "It's her kabir. Ma's voice on a tape. She says she's at Nishipur Junction. I'm going tonight.",
+  "match": 1.0,
+  "f0": 208,
+  "pace": 2.6
+ },
+ "d_k_drive": {
+  "who": "kabir",
+  "text": "Then I'm driving you. I'll wait in the car outside with the radio on. No arguments.",
+  "score": 1.0,
+  "heard": "Then I'm driving you. I'll wait in the car outside with the radio on. No arguments.",
+  "match": 1.0,
+  "f0": 96,
+  "pace": 2.9
+ },
+ "d_aditi_thanks": {
+  "who": "aditi",
+  "text": "Okay. Thank you, Kabir.",
+  "score": 1.0,
+  "heard": "Okay, thank you, Kabir.",
+  "match": 1.0,
+  "f0": 183,
+  "pace": 1.79
+ },
+ "d_n_ke": {
+  "who": "aditi_whisper",
+  "text": "কে... কে ওখানে?",
+  "score": 0.36,
+  "secs": 2.04,
+  "syl": 0.36,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 2.5
+ },
+ "d_n_keunei": {
+  "who": "aditi_whisper",
+  "text": "কেউ নেই...",
+  "score": 0.23,
+  "secs": 1.88,
+  "syl": 0.23,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 2.1
+ },
+ "d_n_haater": {
+  "who": "aditi_whisper",
+  "text": "এটা... মায়ের হাতের লেখা।",
+  "score": 0.34,
+  "secs": 2.48,
+  "syl": 0.34,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 4.0
+ }
+}

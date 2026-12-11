@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>NISHI · The Doorbell (playable)</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,300;0,400;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #c9d2d4; font: 14px/1.6 'IBM Plex Sans', system-ui, sans-serif; user-select: none; }
+      canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: none; touch-action: none; }
+      .layer { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: #000; z-index: 5; }
+      .layer.on { display: grid; }
+      /* the tape's cutscene (cutscene 2), once she presses PLAY on her deck */
+      video#tape { display: none; position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; z-index: 4; }
+      video#tape.on { display: block; }
+      #title { background: rgba(0, 0, 0, 0.55); }
+      .card { display: grid; gap: 14px; justify-items: center; padding: 0 8%; }
+      .eyebrow { font: 500 12px/1 'IBM Plex Mono', monospace; letter-spacing: 0.22em; color: #7f9a9e; text-transform: uppercase; }
+      h1 { margin: 0; font: 500 clamp(30px, 5vw, 52px)/1.05 'Cormorant Garamond', serif; letter-spacing: 0.08em; color: #e7ecea; }
+      .how { max-width: 56ch; color: #9fb0b5; }
+      .keys { font: 400 12.5px/1.8 'IBM Plex Mono', monospace; color: #7f9a9e; letter-spacing: 0.06em; }
+      button { font: 500 13px/1 'IBM Plex Mono', monospace; letter-spacing: 0.16em; color: #0b1113; background: #cfe3e4; border: 0; padding: 13px 22px; cursor: pointer; margin-top: 8px; }
+      button:hover { background: #fff; }
+      button:focus-visible { outline: 2px solid #e3a85a; outline-offset: 3px; }
+      button:disabled { opacity: 0.5; cursor: wait; }
+      .note { font: 400 11px/1.5 'IBM Plex Mono', monospace; color: #55686b; letter-spacing: 0.08em; }
+      /* subtitles: who, what was said in her language, the English */
+      #subs { position: fixed; left: 8%; right: 8%; bottom: 9vh; text-align: center; opacity: 0; transition: opacity 0.25s; pointer-events: none; text-shadow: 0 2px 5px #000, 0 0 18px #000; z-index: 3; }
+      #subs.on { opacity: 1; }
+      #subs .who { font: 400 clamp(11px, 1.1vw, 15px)/1.4 'IBM Plex Mono', monospace; letter-spacing: 0.2em; color: #9fb0b5; margin-bottom: 6px; }
+      #subs .said { font: italic 400 clamp(15px, 1.6vw, 22px)/1.4 'IBM Plex Sans', sans-serif; color: #c9d2d4; }
+      #subs .en { font: 400 clamp(18px, 2vw, 28px)/1.3 'IBM Plex Sans', sans-serif; color: #f2f0e8; margin-top: 2px; }
+      #subs.thought .en { font-style: italic; color: #d9e0e2; }
+      .prompt { position: fixed; left: 0; right: 0; text-align: center; font: 500 12px/1 'IBM Plex Mono', monospace; letter-spacing: 0.22em; color: #cfe3e4; opacity: 0; transition: opacity 0.3s; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; z-index: 3; }
+      .prompt.on { opacity: 0.85; }
+      #hint { top: auto; bottom: 4vh; }
+      #act { top: 57vh; }
+      #act b { display: inline-block; border: 1px solid rgba(207, 227, 228, 0.6); padding: 3px 7px; margin-right: 8px; font-weight: 500; }
+      /* a dot where she looks */
+      #dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(230, 238, 240, 0.55); z-index: 3; pointer-events: none; transition: transform 0.2s, background 0.2s; }
+      #dot.hot { transform: scale(2.2); background: rgba(255, 255, 255, 0.9); }
+      #dot.off { opacity: 0; }
+      /* the objective, top left */
+      #objective { position: fixed; left: 3.2vw; top: 4.5vh; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.5s; padding-left: 12px; border-left: 2px solid rgba(207, 227, 228, 0.55); text-shadow: 0 0 12px #000, 0 1px 3px #000; }
+      #objective.on { opacity: 1; }
+      #objective .eyebrow { display: block; font-size: 10.5px; margin-bottom: 6px; color: #8fb0b4; }
+      #objText { font: 400 clamp(14px, 1.25vw, 18px)/1.3 'IBM Plex Sans', sans-serif; color: #eef1ec; max-width: 32ch; }
+      #objective.new #objText { animation: objIn 0.7s ease-out; }
+      @keyframes objIn { from { opacity: 0; transform: translateX(-6px); } }
+      #inspectHelp { bottom: 4vh; top: auto; font-size: 11px; }
+      @media (prefers-reduced-motion: reduce) { #objective.new #objText { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <!-- dev-server only: `vite build` builds index.html alone, so this page never ships -->
+    <canvas id="view"></canvas>
+    <div id="dot" class="off"></div>
+    <div id="subs"></div>
+    <div id="hint" class="prompt">WASD / ARROWS — WALK · MOUSE — LOOK · SHIFT — HURRY · F — PHONE TORCH · E — INTERACT</div>
+    <div id="act" class="prompt"></div>
+    <div id="inspectHelp" class="prompt">MOVE THE MOUSE — TURN IT · E — PUT IT BACK</div>
+    <div id="objective" role="status" aria-live="polite"><span class="eyebrow" id="objEye">Objective</span><div id="objText"></div></div>
+
+    <div id="title" class="layer on">
+      <div class="card">
+        <span class="eyebrow">NISHI · The Third Call · Prologue · playable preview</span>
+        <h1>The Doorbell</h1>
+        <p class="how">3:14 in the morning. The dream let you go, and then the doorbell rang. Find out who is at the door.</p>
+        <div class="keys">WASD OR ARROWS — WALK · MOUSE — LOOK · SHIFT — HURRY<br />F — PHONE TORCH · E OR CLICK — LOOK AT, PICK UP, OPEN</div>
+        <button id="play" type="button" disabled>LOADING…</button>
+        <span class="note">A few minutes · headphones recommended</span>
+      </div>
+    </div>
+
+    <!-- rendered by scripts/dream/video/cutscene2 (git-ignored media, shared with preview/the-tape) -->
+    <video id="tape" src="/preview/the-tape/media/nishi_cutscene2_final.mp4" playsinline preload="auto"></video>
+
+    <div id="end" class="layer">
+      <div class="card">
+        <span class="eyebrow">End of the prologue</span>
+        <p class="how">Kabir is on his way. Nishipur Junction is on no map.</p>
+        <button id="again" type="button">↺ PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/cine/night/main.ts"></script>
+  </body>
+</html>

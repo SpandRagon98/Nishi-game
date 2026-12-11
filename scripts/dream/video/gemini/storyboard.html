@@ -1,0 +1,237 @@
+<title>NISHI Prologue Storyboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a production sheet, one shot per row: the start frame on the left, the brief and the prompt on the right. One dark look on purpose (it matches the frames). */
+:root {
+  --bg: #0c1214; --panel: #131c1f; --line: #24333a; --fg: #dbe5e4; --muted: #8b9ea0;
+  --mist: #9fd0d3; --sodium: #e3a85a; --code: #0a0f11;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 48px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: .01em; }
+h1 { font-size: clamp(30px, 5vw, 48px); font-weight: 700; line-height: 1.05; }
+h2 { font-size: 26px; font-weight: 600; }
+h3 { font-size: 21px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mist); }
+.muted { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+header { display: grid; gap: 14px; }
+.specs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.spec { border: 1px solid var(--line); padding: 6px 10px; font: 500 13px/1.3 var(--mono); }
+.spec b { color: var(--mist); font-weight: 500; margin-right: 6px; }
+section { display: grid; gap: 18px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0; margin: 0; list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; min-width: 0; }
+.steps li::before { content: counter(s); display: block; font: 600 22px/1 var(--display); color: var(--mist); margin-bottom: 8px; }
+.rule { border-left: 3px solid var(--sodium); background: var(--panel); padding: 14px 18px; display: grid; gap: 6px; }
+.rule strong { color: var(--sodium); font-family: var(--display); font-size: 17px; letter-spacing: .02em; }
+.prompt { position: relative; background: var(--code); border: 1px solid var(--line); min-width: 0; }
+.prompt pre { margin: 0; padding: 14px 16px 16px; white-space: pre-wrap; word-break: break-word; font: 13.5px/1.6 var(--mono); color: #cfe0df; }
+.prompt .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--line); font: 500 12px/1 var(--mono); color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+button.copy { font: 500 12px/1 var(--mono); letter-spacing: .06em; color: var(--bg); background: var(--mist); border: 0; padding: 8px 12px; cursor: pointer; }
+button.copy:hover { filter: brightness(1.1); }
+button.copy:focus-visible, a:focus-visible { outline: 2px solid var(--sodium); outline-offset: 2px; }
+button.copy.done { background: var(--sodium); }
+.cut { display: grid; gap: 22px; }
+.cut-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.shot { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 22px; background: var(--panel); border: 1px solid var(--line); padding: 18px; }
+.frames { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.frames a { display: block; position: relative; }
+.frames img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--line); }
+.frames .tag { position: absolute; left: 8px; top: 8px; background: rgba(8, 12, 14, .82); padding: 4px 7px; font: 500 11px/1 var(--mono); letter-spacing: .08em; color: var(--mist); }
+.frames .file { font: 12px/1.4 var(--mono); color: var(--muted); }
+.brief { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.id { font: 600 15px/1 var(--mono); color: var(--mist); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+.facts dt { font: 500 12px/1.9 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.facts dd { margin: 0; min-width: 0; }
+.alt { font-size: 13.5px; color: var(--muted); }
+.alt q { color: var(--fg); }
+.tl { overflow-x: auto; border: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; background: var(--panel); }
+td.tc { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mist); }
+@media (max-width: 820px) { .shot { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: var(--bg); }
+  .wrap { padding-block: 0; gap: 28px; max-width: none; }
+  button.copy { display: none; }
+  .shot { break-inside: avoid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); padding: 14px; }
+  .prompt pre { font-size: 11.5px; line-height: 1.5; }
+  .cut { break-before: page; }
+  .tl, h3 { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .wrap > section:nth-of-type(2) { break-before: page; }
+  .wrap > section:last-child { break-before: page; gap: 10px; }
+  table { font-size: 12px; } th, td { padding: 4px 10px; } table, tr { break-inside: avoid; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">NISHI · The Third Call · Prologue</span>
+    <h1>Cutscene storyboard for Gemini (Veo)</h1>
+    <p class="muted">Seven shots across two cutscenes: the dream chase, and Aditi waking. Every shot starts from a frame of the game's own cutscene, so the video keeps the game's look, characters and set. Copy a prompt, upload its start frame, generate.</p>
+    <div class="specs">
+      <span class="spec"><b>Aspect</b>16:9 landscape</span>
+      <span class="spec"><b>Start frames</b>1920 × 1080 PNG</span>
+      <span class="spec"><b>Clip</b>8 s (Veo's length)</span>
+      <span class="spec"><b>Frame rate</b>24 fps</span>
+      <span class="spec"><b>Output</b>720p, or 1080p where offered</span>
+      <span class="spec"><b>Final cut</b>2.39 : 1 letterbox</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>How to make each shot</h2>
+    <ol class="steps">
+      <li><strong>Open video.</strong> In the Gemini app, pick <em>Video</em> (Veo) from the tools. For start and end frames on shot 1.2, use Google Flow's <em>Frames to Video</em> with the same Google account.</li>
+      <li><strong>Upload the start frame.</strong> Upload the PNG for that shot from <code>scripts/dream/video/gemini/refs/</code> in the project. The images on this page are the same frames.</li>
+      <li><strong>Paste the prompt.</strong> Each prompt below already carries the style lock, so paste it whole. Set 16:9 if the app asks.</li>
+      <li><strong>Make two takes.</strong> Keep the one whose faces and clothes stay closest to the start frame. Save it as <code>1-1.mp4</code>, <code>1-2.mp4</code> and so on.</li>
+    </ol>
+    <p class="muted">Gemini Pro allows only a few videos a day. Make the shots that carry the story first: 1.2 (the head turn), 2.4 (the voice-over), then 1.1.</p>
+  </section>
+
+  <section>
+    <h2>Style lock</h2>
+    <p class="muted">This paragraph opens every prompt below. It keeps the clips reading as a game cutscene, not live action.</p>
+    <div class="prompt">
+      <div class="bar"><span>Style lock</span><button class="copy" type="button" data-copy="style">Copy</button></div>
+      <pre id="style"></pre>
+    </div>
+    <div class="rule">
+      <strong>Never show adult Aditi's hands</strong>
+      <p>In shots 2.1 to 2.4 her hands must stay out of frame. The start frames are cropped for that and each prompt says it. Throw away any take where her hands come into view. The child's hands in shot 1.1 are fine.</p>
+    </div>
+    <div class="rule">
+      <strong>Voices come from the game</strong>
+      <p>The prompts ask Veo for sound effects and ambience only, so the cast sounds the same as in the game. The recorded lines are in <code>scripts/dream/video/gemini/voices/</code>, and the timelines below say where each one goes. Each shot also has a line you can swap in if you'd rather Veo speak it.</p>
+    </div>
+  </section>
+
+  <div class="cut" id="cut1">
+    <div class="cut-head"><span class="eyebrow">Cutscene 1</span><h2>The Recurring Dream</h2><span class="muted mono">about 15 s · 3 shots</span></div>
+  </div>
+
+  <div class="cut" id="cut2">
+    <div class="cut-head"><span class="eyebrow">Cutscene 2</span><h2>Morning</h2><span class="muted mono">about 18.5 s · 4 shots</span></div>
+  </div>
+
+  <section>
+    <h2>Edit timelines</h2>
+    <p class="muted">Trim each 8 s clip to the length shown, cut the clips together in order, then lay the recorded lines in at these times. The ending of cutscene 1 is a hard cut to black on the face; cutscene 2 fades out after the voice-over.</p>
+    <h3>Cutscene 1 · The Recurring Dream</h3>
+    <div class="tl"><table>
+      <thead><tr><th>Time</th><th>Shot</th><th>Voice line (file)</th><th>Subtitle</th></tr></thead>
+      <tbody>
+        <tr><td class="tc">00:00.0</td><td>1.1 chase starts</td><td></td><td></td></tr>
+        <tr><td class="tc">00:00.4</td><td></td><td>Child, <code>d_c_darao.mp3</code> (2.5 s)</td><td>Ma... wait!</td></tr>
+        <tr><td class="tc">00:03.4</td><td></td><td>Child, <code>d_c_maamaa.mp3</code> (2.2 s)</td><td>Ma! Ma!</td></tr>
+        <tr><td class="tc">00:06.0</td><td>1.2 the turn</td><td></td><td></td></tr>
+        <tr><td class="tc">00:06.5</td><td></td><td>Child, <code>d_c_chhere.mp3</code> (3.5 s)</td><td>Ma... don't leave me!</td></tr>
+        <tr><td class="tc">00:12.0</td><td>1.3 the face</td><td>Child, <code>d_c_scream.mp3</code> at 00:12.2 (3.8 s)</td><td></td></tr>
+        <tr><td class="tc">00:15.0</td><td>Hard cut to black</td><td></td><td></td></tr>
+      </tbody>
+    </table></div>
+    <h3>Cutscene 2 · Morning</h3>
+    <div class="tl"><table>
+      <thead><tr><th>Time</th><th>Shot</th><th>Voice line (file)</th><th>Subtitle</th></tr></thead>
+      <tbody>
+        <tr><td class="tc">00:00.0</td><td>2.1 eyes open (fade up from black)</td><td>Gasp from Veo's audio</td><td></td></tr>
+        <tr><td class="tc">00:02.5</td><td>2.2 on the pillow</td><td></td><td></td></tr>
+        <tr><td class="tc">00:06.5</td><td>2.3 sitting up</td><td></td><td></td></tr>
+        <tr><td class="tc">00:08.0</td><td></td><td>Aditi, whispered, <code>d_aditi_abar.mp3</code> (1.8 s)</td><td>That same dream again...</td></tr>
+        <tr><td class="tc">00:11.5</td><td>2.4 on the bed's edge</td><td></td><td></td></tr>
+        <tr><td class="tc">00:12.0</td><td></td><td>Aditi, voice-over, <code>d_aditi_intro.mp3</code> (6.2 s)</td><td>I'm Aditi. Twenty-seven years ago, my mother disappeared. And every night, she comes back.</td></tr>
+        <tr><td class="tc">00:18.5</td><td>Fade to black</td><td></td><td></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const STYLE = "Video game cutscene, rendered in real time in a game engine, like a cinematic from a 2010s console horror game. Stylized 3D character models with slightly simplified skin and hair, game-engine lighting and soft shadows, light film grain, a muted cold blue-green colour grade. Keep the exact characters, faces, clothes, set, framing and lighting of the starting image. It must stay a 3D game render throughout, never live action, never photoreal. No on-screen text, no subtitles, no logos.";
+
+const SHOTS = [
+  { cut: 1, id: "1.1", title: "The chase", frames: [["1-1_chase", "Start frame"]], game: "0:11 in the game cutscene",
+    use: "first 6.0 s", camera: "First person, child's eye height, running bob",
+    prompt: "First-person view through the eyes of a six-year-old girl running down an endless tunnel of dark, swirling mist. Her two small child's hands reach forward at the bottom of the frame, fingers spread, grasping at the air. Far ahead, a woman in a sari walks away into a cold white glow. However fast the child runs, the distance never closes; the woman seems to drift further away. The camera bobs with quick, short running steps, mist streams past the lens, the glow pulses softly. Dreamlike and desperate. Sound: a child's quick footsteps and panting breath, a low droning wind in the tunnel. No speech.",
+    alt: "A small girl's voice cries out in Bengali, \"Maa... darao!\", then \"Maa! Maa!\"" },
+  { cut: 1, id: "1.2", title: "The turn", frames: [["1-2_turn_start", "Start frame"], ["1-2_turn_end", "End frame (Flow only)"]], game: "0:16.9 to 0:18.2",
+    use: "first 6.0 s", camera: "Slow creep forward at a child's eye height",
+    prompt: "A woman in a blue blouse and a dark patterned sari stands perfectly still with her back to us, inside a round pool of cold white light, mist drifting around her feet. The camera creeps slowly closer, at a small child's eye height. Then, very slowly, her head turns over her shoulder toward the camera, turning further than a head should, and her shoulders follow, until she looks straight into the lens with a calm, faint smile that feels wrong. Nothing else moves. Eerie, silent horror. Sound: near silence, a low pulsing hum, one distant drip of water. No speech.",
+    alt: "A small girl's voice pleads in Bengali, \"Maa... amake chhere jeyo na!\"",
+    note: "In Flow, put the end frame in the last-frame slot so her turn lands exactly on the game's pose. In the Gemini app, use the start frame only." },
+  { cut: 1, id: "1.3", title: "The face", frames: [["1-3_face", "Start frame"]], game: "0:19.9",
+    use: "first 3.0 s, hard cut to black", camera: "Locked off, then violent shake",
+    prompt: "In the dark mist, the mother's face has gone wrong: grey ashen skin, blank white eyes, long wet black hair hanging over her face in torn, tangled strands. She lurches straight at the camera, fast, until her face fills the whole frame, her mouth opening wide in a scream. The camera shakes violently as she reaches it. Sound: a sudden roar of distorted static and wind, and a sharp, dissonant musical sting. No speech.",
+    alt: "A small girl screams." },
+  { cut: 2, id: "2.1", title: "Eyes open", frames: [["2-1_eyes", "Start frame"]], game: "0:21.6",
+    use: "first 2.5 s", camera: "Extreme close-up, static",
+    prompt: "Extreme close-up of a young woman's eyes as she lies in bed in soft morning light. Her eyes snap open, wide with fear, and dart left and right as she realises where she is. Static camera, shallow focus; only her eyes and the upper part of her face are in frame, nothing else. Sound: a sharp gasp, then a quiet room, and outside a city morning in Kolkata: crows calling, a distant car horn." },
+  { cut: 2, id: "2.2", title: "On the pillow", frames: [["2-2_pillow", "Start frame"]], game: "0:23.4",
+    use: "first 4.0 s", camera: "Close-up, static with a slight drift",
+    prompt: "Close-up of the same young woman lying on her back on a pillow, face tilted up toward the ceiling, breathing fast after a nightmare. Her eyes move around the dim room, then she slowly closes them and swallows. Green-grey morning light, a thin slat of sunlight across her cheek. Static camera with a very slight drift. Keep the framing tight on her face and neck; her arms and hands stay out of frame the whole time. Sound: heavy breathing slowly calming, a ceiling fan turning, crows outside. No speech." },
+  { cut: 2, id: "2.3", title: "Sitting up", frames: [["2-3_sitting", "Start frame"]], game: "0:27",
+    use: "first 5.0 s", camera: "Medium close-up, slow push in",
+    prompt: "Medium close-up of the young woman from the chest up, sitting on the edge of her bed in a pink T-shirt, morning sun glowing through vertical blinds on the left. She sits still, staring past the camera, exhausted, then lowers her eyes and lets out a long, shaky breath. The camera pushes in slowly toward her face. Her arms stay down at her sides below the bottom of the frame; her hands are never seen. Sound: a quiet room, a ceiling fan, the city waking up outside. No speech.",
+    alt: "She whispers to herself in Bengali, \"Abar shei shopno...\"" },
+  { cut: 2, id: "2.4", title: "On the bed's edge", frames: [["2-4_edge", "Start frame"]], game: "0:29",
+    use: "first 7.0 s", camera: "Close side view, slow push in",
+    prompt: "Close side view of the young woman sitting on the edge of her bed with her head bowed, her face half in shadow, a strip of warm sunlight on the wall beside her. She breathes slowly. After a moment she lifts her head and stares ahead, haunted, her eyes glistening. Slow push in. Her lips stay closed; she does not speak. Framed from the shoulders up; her hands are never in frame. Sound: a quiet room, a ceiling fan, faint traffic far below." },
+];
+
+const full = s => STYLE + "\n\n" + s.prompt;
+document.getElementById("style").textContent = STYLE;
+
+for (const s of SHOTS) {
+  const el = document.createElement("article");
+  el.className = "shot";
+  el.id = "shot-" + s.id.replace(".", "-");
+  el.innerHTML = `
+    <div class="frames">${s.frames.map(([f, tag]) => `
+      <a href="refs/${f}.jpg" target="_blank" rel="noopener"><img src="refs/${f}.jpg" alt="${s.title}: ${tag.toLowerCase()}"><span class="tag">${tag}</span></a>
+      <span class="file">refs/${f}.png · 1920 × 1080</span>`).join("")}
+    </div>
+    <div class="brief">
+      <div><span class="id">Shot ${s.id}</span> <h3 style="display:inline">${s.title}</h3></div>
+      <dl class="facts">
+        <dt>Game</dt><dd>${s.game}</dd>
+        <dt>Camera</dt><dd>${s.camera}</dd>
+        <dt>Keep</dt><dd>${s.use} of the 8 s clip</dd>
+      </dl>
+      <div class="prompt">
+        <div class="bar"><span>Prompt ${s.id}</span><button class="copy" type="button" data-shot="${s.id}">Copy prompt</button></div>
+        <pre></pre>
+      </div>
+      ${s.note ? `<p class="alt">${s.note}</p>` : ""}
+      ${s.alt ? `<p class="alt">If Veo should speak instead: replace "No speech." with <q></q></p>` : ""}
+    </div>`;
+  el.querySelector("pre").textContent = full(s);
+  if (s.alt) el.querySelector("q").textContent = s.alt;
+  document.getElementById("cut" + s.cut).appendChild(el);
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button.copy");
+  if (!b) return;
+  const text = b.dataset.copy === "style" ? STYLE : full(SHOTS.find(s => s.id === b.dataset.shot));
+  const pre = b.closest(".prompt").querySelector("pre");
+  try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; b.classList.add("done"); }
+  catch { const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Selected, press Ctrl+C"; }
+  setTimeout(() => { b.textContent = b.dataset.copy === "style" ? "Copy" : "Copy prompt"; b.classList.remove("done"); }, 2200);
+});
+</script>

@@ -1,0 +1,52 @@
+{
+ "mr_a_chabi": {
+  "who": "aditi_whisper",
+  "text": "চাবি... মা এখানে লুকিয়ে রেখেছিল।",
+  "score": 0.38,
+  "secs": 2.64,
+  "syl": 0.38,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 4.9
+ },
+ "mr_a_jol": {
+  "who": "aditi_whisper",
+  "text": "জ্বল... প্লিজ, জ্বল।",
+  "score": 0.28,
+  "secs": 2.27,
+  "syl": 0.28,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 4.0
+ },
+ "mr_a_aat": {
+  "who": "aditi_whisper",
+  "text": "আটটা সংখ্যা... কারো জন্মদিন? আমার? নাকি অন্য কারো?",
+  "score": 0.41,
+  "secs": 4.13,
+  "syl": 0.41,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 5.6
+ },
+ "mr_a_choddo": {
+  "who": "aditi_whisper",
+  "text": "চোদ্দ, তিন... তিনটে চোদ্দ। ওটা কখনো সময় ছিল না।",
+  "score": 0.36,
+  "secs": 4.2,
+  "syl": 0.36,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 5.2
+ },
+ "mr_a_hogg": {
+  "who": "aditi_whisper",
+  "text": "নিশিপুর জংশন... হগ মার্কেটের ঠিক পাশে।",
+  "score": 0.39,
+  "secs": 3.09,
+  "syl": 0.39,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 5.8
+ }
+}

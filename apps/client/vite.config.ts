@@ -13,6 +13,15 @@ function studioNotes(): Plugin {
     name: 'nishi-studio-notes',
     apply: 'serve',
     configureServer(server) {
+      // the standalone cinematics: /preview/the-road or /preview/opening-dream (no slash) must not fall
+      // through to the game
+      server.middlewares.use((req, res, next) => {
+        const [path, q] = (req.url ?? '').split('?');
+        if (path !== '/preview/the-road' && path !== '/preview/opening-dream') return next();
+        res.statusCode = 302;
+        res.setHeader('Location', `${path}/${q ? `?${q}` : ''}`);
+        res.end();
+      });
       server.middlewares.use('/__studio/note', (req, res) => {
         if (req.method !== 'POST') return void ((res.statusCode = 405), res.end());
         let body = '';

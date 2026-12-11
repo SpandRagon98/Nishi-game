@@ -1,0 +1,279 @@
+<title>NISHI Cutscene 2 Storyboard: The Tape and the Call</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a production sheet, one shot per row: the frames on the left, the brief and the prompt on the right. One dark look on purpose (it matches the frames). Same sheet as the prologue storyboard. */
+:root {
+  --bg: #0c1214; --panel: #131c1f; --line: #24333a; --fg: #dbe5e4; --muted: #8b9ea0;
+  --mist: #9fd0d3; --sodium: #e3a85a; --code: #0a0f11;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 48px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: .01em; }
+h1 { font-size: clamp(30px, 5vw, 48px); font-weight: 700; line-height: 1.05; }
+h2 { font-size: 26px; font-weight: 600; }
+h3 { font-size: 21px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mist); }
+.muted { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+header { display: grid; gap: 14px; }
+.specs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.spec { border: 1px solid var(--line); padding: 6px 10px; font: 500 13px/1.3 var(--mono); }
+.spec b { color: var(--mist); font-weight: 500; margin-right: 6px; }
+section { display: grid; gap: 18px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0; margin: 0; list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; min-width: 0; }
+.steps code { overflow-wrap: anywhere; }
+.steps li::before { content: counter(s); display: block; font: 600 22px/1 var(--display); color: var(--mist); margin-bottom: 8px; }
+.rule { border-left: 3px solid var(--sodium); background: var(--panel); padding: 14px 18px; display: grid; gap: 6px; }
+.rule strong { color: var(--sodium); font-family: var(--display); font-size: 17px; letter-spacing: .02em; }
+.prompt { position: relative; background: var(--code); border: 1px solid var(--line); min-width: 0; }
+.prompt pre { margin: 0; padding: 14px 16px 16px; white-space: pre-wrap; word-break: break-word; font: 13.5px/1.6 var(--mono); color: #cfe0df; }
+.prompt .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--line); font: 500 12px/1 var(--mono); color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+button.copy { font: 500 12px/1 var(--mono); letter-spacing: .06em; color: var(--bg); background: var(--mist); border: 0; padding: 8px 12px; cursor: pointer; }
+button.copy:hover { filter: brightness(1.1); }
+button.copy:focus-visible, a:focus-visible { outline: 2px solid var(--sodium); outline-offset: 2px; }
+button.copy.done { background: var(--sodium); }
+.cut { display: grid; gap: 22px; }
+.cut-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.shot { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 22px; background: var(--panel); border: 1px solid var(--line); padding: 18px; }
+.frames { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.frames.two { grid-template-columns: 1fr 1fr; }
+.frames.two .file { grid-column: span 1; }
+.frames a { display: block; position: relative; }
+.frames img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--line); }
+.frames .tag { position: absolute; left: 8px; top: 8px; background: rgba(8, 12, 14, .82); padding: 4px 7px; font: 500 11px/1 var(--mono); letter-spacing: .08em; color: var(--mist); }
+.frames .file { font: 12px/1.4 var(--mono); color: var(--muted); }
+.frames figure { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.brief { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.id { font: 600 15px/1 var(--mono); color: var(--mist); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+.facts dt { font: 500 12px/1.9 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.facts dd { margin: 0; min-width: 0; }
+.alt { font-size: 13.5px; color: var(--muted); }
+.alt q { color: var(--fg); }
+.card { background: #000; border: 1px solid var(--line); aspect-ratio: 2.39 / 1; display: grid; place-items: center; font: 400 clamp(18px, 3vw, 30px)/1.2 var(--body); color: #f2f0e8; letter-spacing: .02em; }
+.tl { overflow-x: auto; border: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; background: var(--panel); }
+td.tc { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mist); }
+tr.cutrow td { background: rgba(159, 208, 211, .06); font-weight: 500; }
+@media (max-width: 820px) { .shot { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: var(--bg); }
+  .wrap { padding-block: 0; gap: 28px; max-width: none; }
+  button.copy { display: none; }
+  .shot { break-inside: avoid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); padding: 14px; }
+  .prompt pre { font-size: 10px; line-height: 1.4; padding: 10px 12px; }
+  .brief { gap: 8px; }
+  .alt { font-size: 12px; }
+  .steps li, .rule, header, .prompt { break-inside: avoid; }
+  .cut { break-before: page; }
+  h3 { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .wrap > section:last-child { break-before: page; gap: 10px; }
+  table { font-size: 11.5px; } th, td { padding: 3px 10px; } tr { break-inside: avoid; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">NISHI · The Third Call · Prologue · Cutscene 2</span>
+    <h1>The Tape and the Call: storyboard for Gemini (Veo)</h1>
+    <p class="muted">This picks up where the player's walk ends. In Cutscene 1 the doorbell rings. The player opens the door, finds the cassette marked FOR ADITI on the landing, and puts it in the recorder on her desk. Cutscene 2 begins as the tape starts to play. Her mother's voice is on it, the tape stops, and Aditi calls Kabir. The cut is about 61 seconds long, with nine Veo shots and one black title card.</p>
+    <div class="specs">
+      <span class="spec"><b>Aspect</b>16:9 landscape</span>
+      <span class="spec"><b>Frames</b>1920 × 1080 PNG</span>
+      <span class="spec"><b>Clip</b>8 s (Veo's length)</span>
+      <span class="spec"><b>Output</b>720p, or 1080p where offered</span>
+      <span class="spec"><b>Final cut</b>2.39 : 1 letterbox, film grain</span>
+      <span class="spec"><b>Length</b>about 61 s</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>How to make each shot</h2>
+    <ol class="steps">
+      <li><strong>Pick the tool.</strong> The object shots (2.1, 2.4, 2.6, 2.8) need only a start frame, so the Gemini app's <em>Video</em> tool works. The shots of Aditi (2.2, 2.3, 2.5, 2.7, 2.9) work best in Google Flow. Use <em>Ingredients to Video</em> there, so her face matches Cutscene 1.</li>
+      <li><strong>Upload the images.</strong> They are in <code>scripts/dream/video/gemini/refs_c2/</code> in the project. For Aditi's shots, upload <code>aditi_reference.png</code> (her face from your Cutscene 1) together with the shot's game frame. The game frame sets the room, the camera and the light.</li>
+      <li><strong>Paste the prompt.</strong> Each prompt already includes the style lock, so paste the whole thing. Set 16:9 if the app asks.</li>
+      <li><strong>Make two takes.</strong> Keep the take whose face, room and recorder stay closest to the frames. Save them as <code>2-1.mp4</code>, <code>2-2.mp4</code> and so on, and give them to me. I'll cut them together like Cutscene 1, with the game's voices, subtitles, grain and old-film look.</li>
+    </ol>
+    <p class="muted">Gemini Pro allows only a few videos a day. Make the shots that carry the story first: 2.5 (into her eyes), 2.3 (she knows the voice), 2.7 (she tells Kabir), then 2.1.</p>
+  </section>
+
+  <section>
+    <h2>Style lock</h2>
+    <p class="muted">This paragraph is the same as in Cutscene 1, and it opens every prompt below. The prompts for shots of Aditi add a second paragraph that describes her as she looks in your Cutscene 1.</p>
+    <div class="prompt">
+      <div class="bar"><span>Style lock</span><button class="copy" type="button" data-copy="style">Copy</button></div>
+      <pre id="style"></pre>
+    </div>
+    <div class="prompt">
+      <div class="bar"><span>Aditi (shots of her)</span><button class="copy" type="button" data-copy="aditi">Copy</button></div>
+      <pre id="aditi"></pre>
+    </div>
+    <div class="rule">
+      <strong>Voices come from the game</strong>
+      <p>The prompts ask Veo for sound effects and room tone only. Her mother on the tape, the station announcement, Kabir and Aditi are the game's recorded lines, in <code>scripts/dream/video/gemini/voices/</code>. The timeline at the end says where each line goes. Shots 2.7 and 2.9 give Veo Aditi's exact English words, so her lips move to them. Her voice is then replaced with the game's.</p>
+    </div>
+    <div class="rule">
+      <strong>Her hands</strong>
+      <p>The game never shows adult Aditi's hands, so these prompts keep them out of frame. That's also why the tape is already playing when the cutscene starts. You kept the hands shot in Cutscene 1. If you'd rather allow hands here too, delete the sentence about hands from a prompt.</p>
+    </div>
+  </section>
+
+  <div class="cut" id="cutA">
+    <div class="cut-head"><span class="eyebrow">Part 1</span><h2>The Tape</h2><span class="muted mono">0:00 to 0:27 · 5 shots</span></div>
+  </div>
+
+  <div class="cut" id="cutB">
+    <div class="cut-head"><span class="eyebrow">Part 2</span><h2>The Call</h2><span class="muted mono">0:27 to 1:01 · a title card and 4 shots</span></div>
+    <article class="shot">
+      <div class="frames"><div class="card">I need to call Kabir.</div><span class="file">Made in the edit, no Veo clip · 4.4 s</span></div>
+      <div class="brief">
+        <div><span class="id">Card</span> <h3 style="display:inline">Black</h3></div>
+        <p>A hard cut to black on the tape's silence. Her voice-over says <em>"I need to call Kabir."</em> The line is <code>d_aditi_callk.mp3</code>, and the white words appear in the game's chapter style. I make this card in the edit.</p>
+      </div>
+    </article>
+  </div>
+
+  <section>
+    <h2>Edit timeline</h2>
+    <p class="muted">First trim each 8-second clip to the length in its row. Then cut the clips together in order and lay the game's lines in at these times. The tape lines play through the recorder's speaker, so they get the cassette sound (hiss, wow, a thin speaker). Kabir's lines play through the phone's speaker.</p>
+    <div class="tl"><table>
+      <thead><tr><th>Time</th><th>Shot / sound</th><th>Voice line (file, length)</th><th>Subtitle</th></tr></thead>
+      <tbody>
+        <tr class="cutrow"><td class="tc">00:00.0</td><td>2.1 the tape plays (fade up from black), 4.9 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:00.3</td><td>PLAY clunk, tape hiss</td><td></td><td></td></tr>
+        <tr><td class="tc">00:02.6</td><td></td><td>Ma, on tape, <code>d_m_aditi</code> (0.6 s)</td><td>Aditi...</td></tr>
+        <tr><td class="tc">00:04.0</td><td></td><td>Ma, <code>d_m_shunte</code> (2.0 s)</td><td><i>Amar kotha shunte pachchhish?</i> Can you hear me?</td></tr>
+        <tr class="cutrow"><td class="tc">00:04.9</td><td>2.2 over her shoulder, 4.8 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:06.4</td><td></td><td>Ma, <code>d_m_station</code> (2.7 s)</td><td><i>Jodi tui eta shunish... ami ekhono station-e achhi.</i> If you're hearing this... I'm still at the station.</td></tr>
+        <tr><td class="tc">00:08.8</td><td>station announcement, far off, under the tape</td><td>PA, <code>d_pa</code> (4.1 s)</td><td>(none: it sits under her voice)</td></tr>
+        <tr class="cutrow"><td class="tc">00:09.7</td><td>2.3 her face in the deck's light, 6.3 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:09.9</td><td></td><td>Ma, <code>d_m_platform</code> (1.6 s)</td><td>Platform Zero...</td></tr>
+        <tr><td class="tc">00:12.0</td><td></td><td>Ma, <code>d_m_map</code> (3.7 s)</td><td><i>Ota kono map-e nei. Ora ota recording-er jonno baniyechhilo.</i> It isn't on any map. They built it for the recordings.</td></tr>
+        <tr class="cutrow"><td class="tc">00:16.0</td><td>2.4 the speaker, 3.3 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:16.2</td><td></td><td>Ma, <code>d_m_copies</code> (2.4 s)</td><td><i>O gola nokol kore. Amar-tao korechhe.</i> It copies voices. It copied mine.</td></tr>
+        <tr class="cutrow"><td class="tc">00:19.3</td><td>2.5 into her eyes, 8.0 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:19.5</td><td></td><td>Ma, <code>d_m_314</code> (2.2 s)</td><td><i>Raat tintey choddo...</i> 3:14 at night...</td></tr>
+        <tr><td class="tc">00:22.2</td><td></td><td>Ma, <code>d_m_third</code> (2.6 s)</td><td><i>Tin-barer bar dakle... sara dish na.</i> When it calls the third time... don't answer.</td></tr>
+        <tr><td class="tc">00:25.2</td><td>the tape's auto-stop clicks; silence</td><td></td><td></td></tr>
+        <tr><td class="tc">00:26.5</td><td></td><td>Aditi, a whisper, <code>d_aditi_maa</code> (1.1 s)</td><td><i>Maa?</i> Ma?</td></tr>
+        <tr class="cutrow"><td class="tc">00:27.3</td><td>Hard cut to black: the title card, 4.4 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:28.6</td><td></td><td>Aditi, voice-over, <code>d_aditi_callk</code> (1.8 s)</td><td>I need to call Kabir.</td></tr>
+        <tr class="cutrow"><td class="tc">00:31.7</td><td>2.6 calling Kabir, 8.0 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:31.9</td><td>the phone rings out, twice</td><td></td><td></td></tr>
+        <tr><td class="tc">00:36.7</td><td>he picks up</td><td></td><td></td></tr>
+        <tr><td class="tc">00:37.2</td><td></td><td>Kabir, on speaker, <code>d_k_what</code> (2.0 s)</td><td>Aditi? What happened? Are you okay?</td></tr>
+        <tr class="cutrow"><td class="tc">00:39.7</td><td>2.7 telling him, 7.5 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:40.0</td><td></td><td>Aditi, <code>d_aditi_her</code> (6.3 s)</td><td>It's her, Kabir. Ma's voice, on a tape. She says she's at Nishipur Junction. I'm going tonight.</td></tr>
+        <tr class="cutrow"><td class="tc">00:47.2</td><td>2.8 Kabir on the speaker, 5.5 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:47.5</td><td></td><td>Kabir, on speaker, <code>d_k_drive</code> (4.6 s)</td><td>Then I'm driving you. I'll wait in the car outside with the radio on. No arguments.</td></tr>
+        <tr class="cutrow"><td class="tc">00:52.7</td><td>2.9 after the call, 8.0 s</td><td></td><td></td></tr>
+        <tr><td class="tc">00:53.5</td><td></td><td>Aditi, <code>d_aditi_thanks</code> (2.1 s)</td><td>Okay. Thank you, Kabir.</td></tr>
+        <tr><td class="tc">00:56.6</td><td>the call ends: a short beep</td><td></td><td></td></tr>
+        <tr class="cutrow"><td class="tc">00:58.7</td><td>Fade to black over 2 s; the game's title follows</td><td></td><td></td></tr>
+        <tr><td class="tc">01:00.7</td><td>End</td><td></td><td></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const STYLE = "Video game cutscene, rendered in real time in a game engine, like a cinematic from a 2010s console horror game. Stylized 3D character models with slightly simplified skin and hair, game-engine lighting and soft shadows, light film grain, a muted cold blue-green colour grade. Keep the exact characters, faces, clothes, set, framing and lighting of the starting image. It must stay a 3D game render throughout, never live action, never photoreal. No on-screen text, no subtitles, no logos.";
+const ADITI = "Aditi is the young Bengali woman in the reference image: long loose black hair, dark brown eyes, a pale tired face, a dark T-shirt. Keep her face exactly as in the reference image. The room and the camera come from the game frame: her small, dim Kolkata flat in the early morning, a dark wooden desk, an old silver portable cassette recorder standing upright on it.";
+
+// u: which images go up; keep: how much of the 8 s clip is used
+const SHOTS = [
+  { cut: "A", id: "2.1", title: "The tape plays", frames: [["2-1_deck", "Start frame"]], tool: "Gemini app or Flow, start frame",
+    keep: "the first 4.9 s", camera: "Close on the recorder, very slow push in",
+    prompt: "Close-up of an old silver portable cassette recorder standing upright on a dark desk in a dim room. Behind its small window sits a cassette with a paper label hand-written FOR ADITI. With a soft mechanical clunk the play key engages, a small red light glows, and the cassette's two reels begin to turn slowly. The camera pushes in very slowly toward the turning reels. No person in frame. Sound: the clunk of the play key, then steady tape hiss and a faint crackle. No speech.",
+    alt: "A woman's faint, crackling voice from the speaker, in Bengali: \"Aditi... amar kotha shunte pachchhish?\"" },
+  { cut: "A", id: "2.2", title: "Over her shoulder", frames: [["2-2_shoulder", "Game frame"], ["aditi_reference", "Aditi reference"]], tool: "Flow, Ingredients to Video", aditi: true,
+    keep: "the first 4.8 s", camera: "Behind her, a little above, static with a faint drift",
+    prompt: "From behind and slightly above, over the shoulder of the young woman sitting very still at her desk, facing the small cassette recorder an arm's length away. Its reels turn behind the little window, its red light glows. The room is dim, with cold morning light at the edges. Slowly she leans in a little toward the recorder, listening. Her hands stay in her lap, out of frame. Sound: tape hiss, and inside it, faint and far away, the echo of a railway station: a distant train, a muffled announcement. No speech." },
+  { cut: "A", id: "2.3", title: "She knows the voice", frames: [["2-3_profile", "Game frame"], ["aditi_reference", "Aditi reference"]], tool: "Flow, Ingredients to Video", aditi: true,
+    keep: "the first 6.3 s", camera: "Close side view, very slow push in",
+    prompt: "Close side view of the young woman's face, lit faintly from below by the red glow of the cassette recorder, the room dark behind her. She listens, frozen. Recognition creeps over her face: her lips part, her breath catches, her eyes fill with tears that do not fall. Very slow push in. Framed from the shoulders up; her hands are never in frame. Her lips stay closed apart from one silent breath. Sound: tape hiss and a faint station echo. No speech." },
+  { cut: "A", id: "2.4", title: "The speaker", frames: [["2-4_speaker", "Start frame"]], tool: "Gemini app or Flow, start frame",
+    keep: "the first 3.3 s", camera: "Low angle on the recorder, static",
+    prompt: "Low angle on the cassette recorder's speaker grille, the small red light glowing beneath it. The light flickers once, twice, as if the voice inside is straining. Behind the window the reels turn unevenly for a moment and the tape warbles. Static camera. No person in frame. Sound: tape hiss that warbles and distorts, a crackle. No speech." },
+  { cut: "A", id: "2.5", title: "Into her eyes", frames: [["2-5_push_start", "Game frame (start)"], ["2-5_push_end", "End frame (Flow)"], ["aditi_reference", "Aditi reference"]], tool: "Flow: Ingredients to Video, or Frames to Video with the end frame", aditi: true,
+    keep: "all 8 s, hard cut to black", camera: "A slow, steady push from her face to one eye",
+    prompt: "Front three-quarter view of the young woman sitting at her desk, staring at the cassette recorder just off camera. The camera pushes in slowly and steadily, from her whole face to an extreme close-up of one eye, wide and wet. Near the end the tape stops with a loud mechanical click, and in the silence that follows she mouths a single word without a sound. Her hands are never in frame. Sound: tape hiss, then the hard click of the auto-stop, then total silence and one small breath.",
+    alt: "She whispers in Bengali: \"Maa?\"",
+    note: "In Flow's Frames to Video, put the end frame in the last-frame slot so the push lands on her eye. With Ingredients, use the game frame and the Aditi reference." },
+  { cut: "B", id: "2.6", title: "Calling Kabir", frames: [["2-6_calling", "Start frame"]], tool: "Gemini app or Flow, start frame",
+    keep: "all 8 s", camera: "Close on the phone, static with a slight drift",
+    prompt: "Close-up of a smartphone lying face up on a dark desk in a dim room, on speaker. Its screen glows: a round contact icon with the letter K, the name Kabir, the word Calling, and a red end-call button. The screen's glow lights the desk around it. After a few seconds the call connects and a call timer starts to count up. Static camera with a slight drift. No hands in frame. Sound: an outgoing ringing tone from the phone's speaker, twice, then the small click of the call connecting, then a faint line hiss. No speech.",
+    note: "If Veo scrambles the screen text, keep the take anyway. I can lay a clean call screen over it in the edit." },
+  { cut: "B", id: "2.7", title: "Telling him", frames: [["2-7_telling", "Game frame"], ["aditi_reference", "Aditi reference"]], tool: "Flow, Ingredients to Video", aditi: true,
+    keep: "the first 7.5 s", camera: "Medium close-up, static",
+    prompt: "Medium close-up of the young woman at her desk, leaning toward the phone lying in front of her, just below the frame. Pale and shaken but determined, her eyes still wet, she speaks to it quietly and urgently: \"It's her, Kabir. Ma's voice, on a tape. She says she's at Nishipur Junction. I'm going tonight.\" Dim room, cold morning light from the doorway behind her. Static camera. Her hands are out of frame. Sound: a quiet room and the faint hiss of a phone line." },
+  { cut: "B", id: "2.8", title: "Kabir on the speaker", frames: [["2-8_speaker_phone", "Start frame"]], tool: "Gemini app or Flow, start frame",
+    keep: "the first 5.5 s", camera: "Low on the desk, static",
+    prompt: "Low on the desk: the smartphone in the foreground, on speaker, its screen glowing with the letter K, the name Kabir and a running call timer. Behind it, soft and out of focus, the old cassette recorder with its small red light. The screen's glow pulses faintly as a voice comes through. Static camera. No people in frame. Sound: a quiet room, a phone line's hiss. No speech.",
+    alt: "A man's warm, firm voice on speakerphone: \"Then I'm driving you. I'll wait in the car outside with the radio on. No arguments.\"" },
+  { cut: "B", id: "2.9", title: "After the call", frames: [["2-9_after", "Game frame"], ["aditi_reference", "Aditi reference"]], tool: "Flow, Ingredients to Video", aditi: true,
+    keep: "all 8 s, fade out over the last 2 s", camera: "Close-up, very slow push in",
+    prompt: "Close-up of the young woman's face, lit softly by the phone's glow from below. She says quietly: \"Okay. Thank you, Kabir.\" Then the call ends with a short beep, the glow on her face goes out, and she sits in the dim cold light staring ahead, breathing slowly: afraid, but decided. Very slow push in. Her hands are out of frame. Sound: the short beep of a call ending, then a quiet room and a ceiling fan turning." },
+];
+
+const full = s => STYLE + "\n\n" + (s.aditi ? ADITI + "\n\n" : "") + s.prompt;
+document.getElementById("style").textContent = STYLE;
+document.getElementById("aditi").textContent = ADITI;
+
+const cutB = document.getElementById("cutB");
+for (const s of SHOTS) {
+  const el = document.createElement("article");
+  el.className = "shot";
+  el.id = "shot-" + s.id.replace(".", "-");
+  el.innerHTML = `
+    <div class="frames${s.frames.length > 1 ? " two" : ""}">${s.frames.map(([f, tag]) => `
+      <figure><a href="refs_c2/${f}.jpg" target="_blank" rel="noopener"><img src="refs_c2/${f}.jpg" alt="${s.title}: ${tag.toLowerCase()}"><span class="tag">${tag}</span></a>
+      <span class="file">refs_c2/${f}.png</span></figure>`).join("")}
+    </div>
+    <div class="brief">
+      <div><span class="id">Shot ${s.id}</span> <h3 style="display:inline">${s.title}</h3></div>
+      <dl class="facts">
+        <dt>Make in</dt><dd>${s.tool}</dd>
+        <dt>Camera</dt><dd>${s.camera}</dd>
+        <dt>Keep</dt><dd>${s.keep} of the clip</dd>
+      </dl>
+      <div class="prompt">
+        <div class="bar"><span>Prompt ${s.id}</span><button class="copy" type="button" data-shot="${s.id}">Copy prompt</button></div>
+        <pre></pre>
+      </div>
+      ${s.note ? `<p class="alt">${s.note}</p>` : ""}
+      ${s.alt ? `<p class="alt">If Veo should speak instead, replace "No speech." with <q></q></p>` : ""}
+    </div>`;
+  el.querySelector("pre").textContent = full(s);
+  if (s.alt) el.querySelector("q").textContent = s.alt;
+  const host = document.getElementById("cut" + s.cut);
+  // part 2's black card comes before its shots
+  host.appendChild(el);
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button.copy");
+  if (!b) return;
+  const text = b.dataset.copy === "style" ? STYLE : b.dataset.copy === "aditi" ? ADITI : full(SHOTS.find(s => s.id === b.dataset.shot));
+  const pre = b.closest(".prompt").querySelector("pre");
+  try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; b.classList.add("done"); }
+  catch { const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Selected, press Ctrl+C"; }
+  setTimeout(() => { b.textContent = b.dataset.copy ? "Copy" : "Copy prompt"; b.classList.remove("done"); }, 2200);
+});
+</script>

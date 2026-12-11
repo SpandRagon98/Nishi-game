@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NISHI · The Tape (cutscene)</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #9fb0b5; font: 13px/1.6 'IBM Plex Mono', monospace; }
+      video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+      #go { position: fixed; inset: 0; display: grid; place-items: center; background: #000; z-index: 2; }
+      #go.off { display: none; }
+      .card { display: grid; gap: 14px; justify-items: center; text-align: center; letter-spacing: 0.12em; }
+      button { font: 500 13px/1 'IBM Plex Mono', monospace; letter-spacing: 0.16em; color: #0b1113; background: #cfe3e4; border: 0; padding: 13px 22px; cursor: pointer; }
+      button:hover { background: #fff; }
+      button:focus-visible { outline: 2px solid #e3a85a; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <!-- the rendered cutscene (scripts/dream/video/cutscene2 → media/, git-ignored); ?mute keeps it silent -->
+    <video id="v" src="media/nishi_cutscene2_final.mp4" playsinline preload="auto"></video>
+    <div id="go">
+      <div class="card">
+        <span>NISHI · CUTSCENE 2 · THE TAPE</span>
+        <button id="play" type="button">▶ PLAY</button>
+      </div>
+    </div>
+    <script type="module">
+      const v = document.getElementById('v');
+      v.muted = new URLSearchParams(location.search).has('mute');
+      document.getElementById('play').onclick = () => {
+        document.getElementById('go').classList.add('off');
+        v.play();
+      };
+      v.onended = () => document.getElementById('go').classList.remove('off');
+    </script>
+  </body>
+</html>

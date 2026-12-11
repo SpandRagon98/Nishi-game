@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>NISHI · Story preview</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,300;0,400;1,400&family=Noto+Serif+Bengali:wght@500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- dev-server only: `vite build` builds index.html alone, so this page never ships -->
+    <style>
+      body { margin: 0; background: #060607; color: #9d9a90; font: 13px/1.6 'IBM Plex Mono', monospace; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 8%; letter-spacing: 0.2em; }
+      #boot.failed { color: #d98a7a; letter-spacing: 0.04em; white-space: pre-wrap; }
+    </style>
+    <div id="root"><div id="boot">LOADING THE STORY PREVIEW…</div></div>
+    <script>
+      // if the preview cannot start (a module failed to load), say so instead of leaving a blank page
+      function storyFailed(msg) {
+        var b = document.getElementById('boot');
+        if (!b) return;
+        b.className = 'failed';
+        b.textContent = 'The story preview could not start.\n\n' + msg + '\n\nIs the dev server running (npm run dev in apps/client)? Then reload the page.';
+      }
+      addEventListener('error', function (e) { storyFailed(e.message || 'A script failed to load.'); });
+      addEventListener('unhandledrejection', function (e) { storyFailed(String(e.reason && (e.reason.message || e.reason))); });
+    </script>
+    <script type="module" src="/src/cine/story/main.tsx" onerror="storyFailed('The page script failed to load.')"></script>
+  </body>
+</html>

@@ -1,0 +1,101 @@
+{
+ "n2_m_nishipur": {
+  "who": "mother",
+  "text": "নিশিপুর জংশন... ওরা আমাকে এখানে আটকে রেখেছে।",
+  "score": 1.02,
+  "secs": 3.84,
+  "syl": 0.33,
+  "voiced": 0.39,
+  "f0": 248,
+  "rate": 5.5
+ },
+ "n2_pa": {
+  "who": "announcer",
+  "text": "Nishipur Junction. The three fourteen is now arriving on platform zero.",
+  "score": 0.87,
+  "heard": "Nishipur Junction, the 314 is now arriving on platform 0.",
+  "match": 0.87,
+  "f0": 271,
+  "pace": 2.08
+ },
+ "n2_a_ebar": {
+  "who": "aditi_whisper",
+  "text": "কবীর? এত রাতে?",
+  "score": 0.45,
+  "secs": 2.12,
+  "syl": 0.45,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 3.3
+ },
+ "n2_k_heard": {
+  "who": "kabir",
+  "text": "অদিতি, তুই ঠিক আছিস? এইমাত্র কেউ আমার নাম ধরে ডাকল।",
+  "score": 1.27,
+  "secs": 4.11,
+  "syl": 0.47,
+  "voiced": 0.58,
+  "f0": 102,
+  "rate": 6.6
+ },
+ "n2_k_voice": {
+  "who": "kabir",
+  "text": "তোর গলায়, অদিতি। তিনবার।",
+  "score": 1.19,
+  "secs": 2.52,
+  "syl": 0.39,
+  "voiced": 0.58,
+  "f0": 91,
+  "rate": 4.8
+ },
+ "n2_a_tape": {
+  "who": "aditi",
+  "text": "মা একটা টেপ রেখে গেছে, কবীর। সাতাশ বছর পর।",
+  "score": 1.2,
+  "secs": 3.64,
+  "syl": 0.4,
+  "voiced": 0.66,
+  "f0": 216,
+  "rate": 5.8
+ },
+ "n2_a_go": {
+  "who": "aditi",
+  "text": "আমি নিশিপুর জংশনে যাব।",
+  "score": 1.17,
+  "secs": 2.32,
+  "syl": 0.37,
+  "voiced": 0.71,
+  "f0": 241,
+  "rate": 4.7
+ },
+ "n2_k_coming": {
+  "who": "kabir",
+  "text": "একা যাবি না। আমি আসছি তোকে নিতে।",
+  "score": 1.18,
+  "secs": 2.32,
+  "syl": 0.38,
+  "voiced": 0.55,
+  "f0": 93,
+  "rate": 6.0
+ },
+ "n2_a_nomap": {
+  "who": "aditi_whisper",
+  "text": "নিশিপুর জংশন... কোনো ম্যাপে নেই।",
+  "score": 0.43,
+  "secs": 2.46,
+  "syl": 0.43,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 5.7
+ },
+ "n2_a_mamap": {
+  "who": "aditi_whisper",
+  "text": "মায়ের কাছে নিশ্চয়ই একটা ম্যাপ ছিল।",
+  "score": 0.43,
+  "secs": 2.66,
+  "syl": 0.43,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 6.8
+ }
+}

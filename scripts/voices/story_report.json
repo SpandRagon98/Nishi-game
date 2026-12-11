@@ -1,0 +1,503 @@
+{
+ "ref:researcher": {
+  "score": 0.92,
+  "heard": "This is the field recording for site number two. The time is now 11 at night. We are beginning.",
+  "match": 0.92,
+  "f0": 90,
+  "pace": 3.53
+ },
+ "ref:meera": {
+  "score": 1.0,
+  "heard": "Okay, listen. I went through the archive twice and I think I finally found something you need to see.",
+  "match": 1.0,
+  "f0": 221,
+  "pace": 3.04
+ },
+ "ref:child": {
+  "score": 1.0,
+  "heard": "Mummy, where are you? I can't find you. Please come and find me. I'm hiding here.",
+  "match": 1.0,
+  "f0": 287,
+  "pace": 3.31
+ },
+ "s1_kabir_what": {
+  "who": "kabir",
+  "text": "অদিতি... কী হয়েছিল ওখানে?",
+  "score": 1.33,
+  "secs": 2.24,
+  "syl": 0.53,
+  "voiced": 0.64,
+  "f0": 103,
+  "rate": 4.9
+ },
+ "s1_aditi_dunno": {
+  "who": "aditi",
+  "text": "আমি জানি না, কবীর।",
+  "score": 1.19,
+  "secs": 2.0,
+  "syl": 0.39,
+  "voiced": 0.68,
+  "f0": 210,
+  "rate": 4.0
+ },
+ "s1_kabir_phone": {
+  "who": "kabir",
+  "text": "তুই ফোনে বলছিলি কেউ তোর পেছনে আছে।",
+  "score": 1.31,
+  "secs": 2.7,
+  "syl": 0.54,
+  "voiced": 0.47,
+  "f0": 113,
+  "rate": 6.3
+ },
+ "s1_aditi_someone": {
+  "who": "aditi",
+  "text": "কেউ ছিল।",
+  "score": 1.1,
+  "secs": 1.84,
+  "syl": 0.3,
+  "voiced": 0.57,
+  "f0": 254,
+  "rate": 2.2
+ },
+ "s1_kabir_see": {
+  "who": "kabir",
+  "text": "কিছু দেখতে পেয়েছিলি?",
+  "score": 1.16,
+  "secs": 2.04,
+  "syl": 0.46,
+  "voiced": 0.4,
+  "f0": 124,
+  "rate": 4.4
+ },
+ "s1_aditi_ma": {
+  "who": "aditi",
+  "text": "আমি মা-কে দেখেছি।",
+  "score": 1.28,
+  "secs": 2.16,
+  "syl": 0.48,
+  "voiced": 0.57,
+  "f0": 222,
+  "rate": 3.2
+ },
+ "s1_kabir_aditi": {
+  "who": "kabir",
+  "text": "অদিতি...",
+  "score": 0.54,
+  "secs": 1.71,
+  "syl": 0.39,
+  "voiced": 0.35,
+  "f0": 101,
+  "rate": 1.8
+ },
+ "s1_aditi_believe": {
+  "who": "aditi",
+  "text": "আমি জানি তুই বিশ্বাস করবি না। কিন্তু আমি ওকে দেখেছি।",
+  "score": 1.2,
+  "secs": 4.0,
+  "syl": 0.4,
+  "voiced": 0.65,
+  "f0": 223,
+  "rate": 6.0
+ },
+ "s1_kabir_tell": {
+  "who": "kabir",
+  "text": "অদিতি, একটা কথা বলব?",
+  "score": 1.27,
+  "secs": 2.28,
+  "syl": 0.47,
+  "voiced": 0.52,
+  "f0": 93,
+  "rate": 4.8
+ },
+ "s1_aditi_bol": {
+  "who": "aditi",
+  "text": "বল।",
+  "score": 0.37,
+  "secs": 1.32,
+  "syl": 0.23,
+  "voiced": 0.34,
+  "f0": 190,
+  "rate": 1.5
+ },
+ "s1_kabir_knock": {
+  "who": "kabir",
+  "text": "তোকে গাড়িতে তোলার আগে... কেউ আমার জানলায় তিনবার টোকা মেরেছিল।",
+  "score": 1.26,
+  "secs": 4.68,
+  "syl": 0.46,
+  "voiced": 0.6,
+  "f0": 95,
+  "rate": 6.2
+ },
+ "s1_aditi_who": {
+  "who": "aditi",
+  "text": "কে?",
+  "score": -0.33,
+  "secs": 1.15,
+  "syl": 0.38,
+  "voiced": 0.29,
+  "f0": 309,
+  "rate": 0.9
+ },
+ "s1_kabir_noone": {
+  "who": "kabir",
+  "text": "কাউকে দেখিনি।",
+  "score": 1.22,
+  "secs": 1.92,
+  "syl": 0.44,
+  "voiced": 0.48,
+  "f0": 91,
+  "rate": 3.1
+ },
+ "s1_kabir_looking": {
+  "who": "kabir",
+  "text": "কী দেখছিস?",
+  "score": 0.97,
+  "secs": 1.6,
+  "syl": 0.34,
+  "voiced": 0.34,
+  "f0": 119,
+  "rate": 3.1
+ },
+ "s1_aditi_nothing": {
+  "who": "aditi",
+  "text": "কিছু না। চল, বাড়ি যাই।",
+  "score": 1.14,
+  "secs": 2.21,
+  "syl": 0.34,
+  "voiced": 0.52,
+  "f0": 202,
+  "rate": 4.1
+ },
+ "s2_kabir_sit": {
+  "who": "kabir",
+  "text": "তুই বোস। আমি জল নিয়ে আসছি।",
+  "score": 1.28,
+  "secs": 2.28,
+  "syl": 0.48,
+  "voiced": 0.5,
+  "f0": 98,
+  "rate": 5.7
+ },
+ "s2_aditi_photo": {
+  "who": "aditi",
+  "text": "আমাদের শেষ ছবি...",
+  "score": 1.25,
+  "secs": 2.28,
+  "syl": 0.45,
+  "voiced": 0.6,
+  "f0": 244,
+  "rate": 3.5
+ },
+ "s2_aditi_call": {
+  "who": "aditi",
+  "text": "কলটা কোথায় গেল?",
+  "score": 1.14,
+  "secs": 2.0,
+  "syl": 0.34,
+  "voiced": 0.62,
+  "f0": 285,
+  "rate": 4.0
+ },
+ "s2_kabir_what": {
+  "who": "kabir",
+  "text": "এটা কী?",
+  "score": 1.01,
+  "secs": 1.38,
+  "syl": 0.39,
+  "voiced": 0.32,
+  "f0": 100,
+  "rate": 2.2
+ },
+ "s2_aditi_station": {
+  "who": "aditi",
+  "text": "স্টেশন থেকে পেয়েছি।",
+  "score": 1.22,
+  "secs": 2.12,
+  "syl": 0.42,
+  "voiced": 0.53,
+  "f0": 220,
+  "rate": 4.2
+ },
+ "s2_kabir_brought": {
+  "who": "kabir",
+  "text": "এটা নিয়ে এসেছিস?",
+  "score": 1.21,
+  "secs": 1.94,
+  "syl": 0.42,
+  "voiced": 0.49,
+  "f0": 100,
+  "rate": 4.1
+ },
+ "s2_kabir_name": {
+  "who": "kabir",
+  "text": "তোর নাম এখানে কেন?",
+  "score": 1.25,
+  "secs": 2.16,
+  "syl": 0.5,
+  "voiced": 0.45,
+  "f0": 107,
+  "rate": 4.2
+ },
+ "s2_aditi_find": {
+  "who": "aditi",
+  "text": "সেটাই জানতে চাই।",
+  "score": 1.19,
+  "secs": 2.08,
+  "syl": 0.39,
+  "voiced": 0.6,
+  "f0": 257,
+  "rate": 3.8
+ },
+ "s3_r_project": {
+  "who": "researcher",
+  "text": "Project Shunya. Field transfer recording. Site number two.",
+  "score": 0.88,
+  "heard": "Project Shunya, Field Transfer Recording, Site No. 2.",
+  "match": 0.88,
+  "f0": 87,
+  "pace": 2.17
+ },
+ "s3_r_location": {
+  "who": "researcher",
+  "text": "Location... Rai Bari. West Bengal.",
+  "score": 0.67,
+  "heard": "Location, Rybari, West Bengal.",
+  "match": 0.67,
+  "f0": 88,
+  "pace": 2.12
+ },
+ "s3_r_date": {
+  "who": "researcher",
+  "text": "Date... fourteenth July, nineteen ninety-nine.",
+  "score": 0.43,
+  "heard": "Date 14 July 1999",
+  "match": 0.43,
+  "f0": 90,
+  "pace": 2.01
+ },
+ "s3_r_sealed": {
+  "who": "researcher",
+  "text": "Seven rooms have been sealed.",
+  "score": 1.0,
+  "heard": "Seven rooms have been sealed.",
+  "match": 1.0,
+  "f0": 89,
+  "pace": 2.67
+ },
+ "s3_r_unaccounted": {
+  "who": "researcher",
+  "text": "All seven residents remain unaccounted for.",
+  "score": 1.0,
+  "heard": "All seven residents remain unaccounted for.",
+  "match": 1.0,
+  "f0": 87,
+  "pace": 2.11
+ },
+ "s3_r_inside": {
+  "who": "researcher",
+  "text": "The doors were locked from inside.",
+  "score": 1.0,
+  "heard": "The doors were locked from inside.",
+  "match": 1.0,
+  "f0": 86,
+  "pace": 2.99
+ },
+ "s3_r_problem": {
+  "who": "researcher",
+  "text": "The problem is...",
+  "score": 1.0,
+  "heard": "The problem is...",
+  "match": 1.0,
+  "f0": 95,
+  "pace": 2.04
+ },
+ "s3_r_walking": {
+  "who": "researcher",
+  "text": "We can still hear them walking.",
+  "score": 1.0,
+  "heard": "We can still hear them walking.",
+  "match": 1.0,
+  "f0": 88,
+  "pace": 3.49
+ },
+ "s3_m_stop": {
+  "who": "mother",
+  "text": "রেকর্ডিংটা বন্ধ করুন।",
+  "score": 0.28,
+  "secs": 2.24,
+  "syl": 0.49,
+  "voiced": 0.3,
+  "f0": 293,
+  "rate": 4.9
+ },
+ "s3_aditi_kabir": {
+  "who": "aditi",
+  "text": "কবীর...",
+  "score": 0.46,
+  "secs": 1.76,
+  "syl": 0.37,
+  "voiced": 0.29,
+  "f0": 214,
+  "rate": 1.7
+ },
+ "s3_kabir_ki": {
+  "who": "kabir",
+  "text": "কী?",
+  "score": 0.54,
+  "secs": 1.16,
+  "syl": 0.41,
+  "voiced": 0.33,
+  "f0": 84,
+  "rate": 0.9
+ },
+ "s3_aditi_voice": {
+  "who": "aditi",
+  "text": "এটা মায়ের গলা।",
+  "score": 1.02,
+  "secs": 2.1,
+  "syl": 0.34,
+  "voiced": 0.39,
+  "f0": 193,
+  "rate": 3.3
+ },
+ "s3_m_please": {
+  "who": "mother",
+  "text": "প্লিজ। এখানে আর রেকর্ডিং করবেন না।",
+  "score": 1.05,
+  "secs": 2.88,
+  "syl": 0.46,
+  "voiced": 0.29,
+  "f0": 250,
+  "rate": 5.9
+ },
+ "s3_r_doctor": {
+  "who": "researcher",
+  "text": "Doctor Sen, we need to know what happened inside the seventh room.",
+  "score": 0.92,
+  "heard": "Dr. Sen, we need to know what happened inside the seventh room.",
+  "match": 0.92,
+  "f0": 89,
+  "pace": 3.24
+ },
+ "s3_m_understand": {
+  "who": "mother",
+  "text": "আপনারা বুঝতে পারছেন না।",
+  "score": 1.02,
+  "secs": 2.35,
+  "syl": 0.42,
+  "voiced": 0.3,
+  "f0": 246,
+  "rate": 5.1
+ },
+ "s3_r_who": {
+  "who": "researcher",
+  "text": "Who opened that door?!",
+  "score": 1.0,
+  "heard": "Who opened that door?",
+  "match": 1.0,
+  "f0": 84,
+  "pace": 2.47
+ },
+ "s3_c_maa": {
+  "who": "child",
+  "text": "মা...?",
+  "score": 0.51,
+  "secs": 1.45,
+  "syl": 0.34,
+  "voiced": 0.36,
+  "f0": 494,
+  "rate": 0.7
+ },
+ "s3_c_door": {
+  "who": "child",
+  "text": "মা... দরজা খোল।",
+  "score": 1.16,
+  "secs": 2.08,
+  "syl": 0.46,
+  "voiced": 0.4,
+  "f0": 372,
+  "rate": 2.9
+ },
+ "s3_aditi_thisvoice": {
+  "who": "aditi",
+  "text": "এই গলাটা...",
+  "score": 1.22,
+  "secs": 1.95,
+  "syl": 0.42,
+  "voiced": 0.57,
+  "f0": 217,
+  "rate": 2.6
+ },
+ "s3_kabir_wrong": {
+  "who": "kabir",
+  "text": "কী হয়েছে?",
+  "score": 1.14,
+  "secs": 1.64,
+  "syl": 0.43,
+  "voiced": 0.41,
+  "f0": 111,
+  "rate": 2.4
+ },
+ "s3_aditi_mine": {
+  "who": "aditi_whisper",
+  "text": "এটা আমার গলা।",
+  "score": 0.42,
+  "secs": 2.12,
+  "syl": 0.42,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 3.3
+ },
+ "s3_c_here": {
+  "who": "child",
+  "text": "মা... আমি এখানে আছি।",
+  "score": 1.17,
+  "secs": 2.25,
+  "syl": 0.37,
+  "voiced": 0.55,
+  "f0": 514,
+  "rate": 3.6
+ },
+ "s3_m_notaditi": {
+  "who": "mother",
+  "text": "না! ওটা অদিতি নয়!",
+  "score": 0.98,
+  "secs": 1.84,
+  "syl": 0.36,
+  "voiced": 0.32,
+  "f0": 235,
+  "rate": 4.3
+ },
+ "s3_kabir_old": {
+  "who": "kabir",
+  "text": "অদিতি... তুই তখন কত বছরের ছিলি?",
+  "score": 1.21,
+  "secs": 2.76,
+  "syl": 0.47,
+  "voiced": 0.44,
+  "f0": 107,
+  "rate": 5.8
+ },
+ "s3_aditi_seven": {
+  "who": "aditi",
+  "text": "সাত।",
+  "score": -0.7,
+  "secs": 1.35,
+  "syl": 0.3,
+  "voiced": 0.0,
+  "f0": 0,
+  "rate": 1.5
+ },
+ "s3_kabir_remember": {
+  "who": "kabir",
+  "text": "তোর কিছু মনে আছে?",
+  "score": 1.23,
+  "secs": 2.03,
+  "syl": 0.51,
+  "voiced": 0.42,
+  "f0": 111,
+  "rate": 3.9
+ }
+}

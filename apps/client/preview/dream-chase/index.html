@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>NISHI · The Recurring Dream (playable)</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,300;0,400;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #c9d2d4; font: 14px/1.6 'IBM Plex Sans', system-ui, sans-serif; user-select: none; }
+      canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: none; touch-action: none; }
+      video { display: none; position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+      video.on { display: block; }
+      /* the cutscene's letterbox (2.39:1) */
+      #bars { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+      #bars::before, #bars::after { content: ''; position: fixed; left: 0; right: 0; height: 0; background: #000; transition: height 1.2s ease; }
+      #bars::before { top: 0; }
+      #bars::after { bottom: 0; }
+      #bars.on::before, #bars.on::after { height: 12.8vh; }
+      .layer { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: #000; z-index: 5; }
+      .layer.on { display: grid; }
+      #title { background: rgba(0, 0, 0, 0.5); }
+      .card { display: grid; gap: 14px; justify-items: center; padding: 0 8%; }
+      .eyebrow { font: 500 12px/1 'IBM Plex Mono', monospace; letter-spacing: 0.22em; color: #7f9a9e; text-transform: uppercase; }
+      h1 { margin: 0; font: 500 clamp(30px, 5vw, 52px)/1.05 'Cormorant Garamond', serif; letter-spacing: 0.08em; color: #e7ecea; }
+      .how { max-width: 54ch; color: #9fb0b5; }
+      .keys { font: 400 12.5px/1.8 'IBM Plex Mono', monospace; color: #7f9a9e; letter-spacing: 0.06em; }
+      button { font: 500 13px/1 'IBM Plex Mono', monospace; letter-spacing: 0.16em; color: #0b1113; background: #cfe3e4; border: 0; padding: 13px 22px; cursor: pointer; margin-top: 8px; }
+      button:hover { background: #fff; }
+      button:focus-visible { outline: 2px solid #e3a85a; outline-offset: 3px; }
+      .note { font: 400 11px/1.5 'IBM Plex Mono', monospace; color: #55686b; letter-spacing: 0.08em; }
+      /* the game's subtitles: who, what was said in her language, the English */
+      #subs { position: fixed; left: 8%; right: 8%; bottom: 9vh; text-align: center; opacity: 0; transition: opacity 0.25s; pointer-events: none; text-shadow: 0 2px 5px #000, 0 0 18px #000; z-index: 3; }
+      #subs.on { opacity: 1; }
+      #subs .who { font: 400 clamp(11px, 1.1vw, 15px)/1.4 'IBM Plex Mono', monospace; letter-spacing: 0.2em; color: #9fb0b5; margin-bottom: 6px; }
+      #subs .said { font: italic 400 clamp(15px, 1.6vw, 22px)/1.4 'IBM Plex Sans', sans-serif; color: #c9d2d4; }
+      #subs .en { font: 400 clamp(18px, 2vw, 28px)/1.3 'IBM Plex Sans', sans-serif; color: #f2f0e8; margin-top: 2px; }
+      .prompt { position: fixed; left: 0; right: 0; text-align: center; font: 500 12px/1 'IBM Plex Mono', monospace; letter-spacing: 0.22em; color: #cfe3e4; opacity: 0; transition: opacity 0.4s; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; z-index: 3; }
+      .prompt.on { opacity: 0.85; }
+      #hint { top: 7vh; }
+      #reach { top: 7vh; color: #fff; }
+      #reach.on { animation: pulse 0.9s ease-in-out infinite; }
+      @keyframes pulse { 50% { opacity: 0.45; } }
+      @media (prefers-reduced-motion: reduce) { #reach.on { animation: none; } }
+      /* the objective, top left, as the game shows one */
+      #objective { position: fixed; left: 3.2vw; top: 4.5vh; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.5s; padding-left: 12px; border-left: 2px solid rgba(207, 227, 228, 0.55); text-shadow: 0 0 12px #000, 0 1px 3px #000; }
+      #objective.on { opacity: 1; }
+      #objective .eyebrow { display: block; font-size: 10.5px; margin-bottom: 6px; color: #8fb0b4; }
+      #objText { font: 400 clamp(14px, 1.25vw, 18px)/1.3 'IBM Plex Sans', sans-serif; color: #eef1ec; max-width: 30ch; }
+      #objective.new #objText { animation: objIn 0.7s ease-out; }
+      @keyframes objIn { from { opacity: 0; transform: translateX(-6px); } }
+      @media (prefers-reduced-motion: reduce) { #objective.new #objText { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <!-- dev-server only: `vite build` builds index.html alone, so this page never ships -->
+    <canvas id="view"></canvas>
+    <video id="plate" muted playsinline preload="auto"></video>
+    <video id="wake" playsinline preload="auto"></video>
+
+    <div id="subs"></div>
+    <div id="hint" class="prompt">W / ↑ RUN · MOUSE OR ← → LOOK · A D STEP ASIDE · CLICK TO CAPTURE THE MOUSE</div>
+    <div id="reach" class="prompt">E · CLICK — REACH FOR HER</div>
+    <div id="bars"></div>
+    <div id="objective" role="status" aria-live="polite"><span class="eyebrow">Objective</span><div id="objText"></div></div>
+
+    <div id="title" class="layer on">
+      <div class="card">
+        <span class="eyebrow">NISHI · The Third Call · Prologue · playable preview</span>
+        <h1>The Recurring Dream</h1>
+        <p class="how">Your mother is walking away down the tunnel, into the light. Run after her. However close you get, the dream will not let you reach her.</p>
+        <div class="keys">W OR ↑ — RUN · S OR ↓ — BACK · A D — STEP ASIDE<br />MOUSE OR ← → — LOOK AND STEER (W ALONE FOLLOWS HER)<br />E OR CLICK, WHEN SHE IS CLOSE — REACH FOR HER</div>
+        <button id="play" type="button">▶ PLAY</button>
+        <span class="note">About a minute and a half · headphones recommended</span>
+      </div>
+    </div>
+
+
+    <script type="module" src="/src/cine/chase/main.ts"></script>
+  </body>
+</html>
