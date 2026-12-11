@@ -19,7 +19,9 @@ apps/client/src/cine/notalone/models/
 .kabir-src/
 
 # The opening dream preview's models (the mother: a Sketchfab avatar; the ghost: an AI model; licences unchecked, kept out of the repo)
-apps/client/src/cine/story/dream/assets/
+apps/client/src/cine/story/dream/assets/*
+# (but not the eyelid measurements the dream set imports: numbers, no model data)
+!apps/client/src/cine/story/dream/assets/aditi4_lids.json
 
 # generated prologue video clips (scripts/dream/video)
 scripts/dream/video/out/
