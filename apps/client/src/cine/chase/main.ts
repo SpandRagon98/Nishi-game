@@ -11,6 +11,7 @@ import { Hands, faceRig, followLegs, loadPerson, type Kind } from '../notalone/c
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
+import { TOUCH, touchpad } from '../touchpad';
 
 
 /**
@@ -83,7 +84,7 @@ const now = () => performance.now() / 1000;
 /* ───────────────────────────── the renderer ───────────────────────────── */
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1 : 1.25));
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 0.72;
 const scene = new THREE.Scene();
@@ -689,6 +690,16 @@ addEventListener('pointermove', (e) => {
 const key = (...c: string[]) => c.some((k) => held.has(k));
 /** mouse movement waiting to be turned into looking (spread over a few frames) */
 const look = { dx: 0, dy: 0 };
+// phones: a thumbstick to run, the right thumb to look, REACH (and the prompt itself) to reach for her
+touchpad({
+  stick: 'walk',
+  buttons: [{ label: 'REACH', code: 'KeyE', big: true }],
+  look: (dx, dy) => ((look.dx += dx * 0.0048), (look.dy += dy * 0.004), (lookT = now())),
+  help: 'LEFT THUMB — RUN, STEP ASIDE · RIGHT THUMB — LOOK<br />WHEN SHE IS CLOSE, TAP REACH',
+  text: { hint: 'LEFT THUMB — RUN · RIGHT THUMB — LOOK', reach: 'TAP — REACH FOR HER' },
+  taps: ['reach'],
+  active: () => st.phase === 'play',
+});
 
 /* ───────────────────────────── subtitles, whispers ───────────────────────────── */
 
@@ -837,7 +848,7 @@ function objective(t: number, d: number, f: ReturnType<typeof fallNow>) {
     : f.rising ? 'Get up — run after her'
     : st.slipEnd > 0 && t - st.slipEnd < 3 ? (fin ? 'Run — this time, don’t let her go' : 'Run after her before the light takes her')
     : d > 20 ? 'She is getting away — run'
-    : d <= D_REACH ? 'Catch her — press E to reach for her'
+    : d <= D_REACH ? `Catch her — ${TOUCH ? 'tap' : 'press E'} to reach for her`
     : fin ? 'Catch her — don’t let her go'
     : st.slips === 0 ? 'Follow your mother into the light'
     : `Catch your mother (she has slipped away ${st.slips}×)`;

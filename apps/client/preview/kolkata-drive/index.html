@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>NISHI · The Drive to Hogg Market (playable)</title>
     <meta name="robots" content="noindex" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -47,6 +47,9 @@
       #nav.warn #navDist { color: #ff7a62; }
       /* speed and the clock, bottom right */
       #speedo { right: 3vw; bottom: 3.6vh; text-align: right; }
+      /* phones: the thumbs own the bottom corners, so the map and the speed go top right */
+      html.touch #mini { left: auto; right: max(12px, env(safe-area-inset-right)); top: 10px; bottom: auto; width: 104px; height: 104px; }
+      html.touch #speedo { right: max(14px, env(safe-area-inset-right)); top: 122px; bottom: auto; }
       #kmh { font: 500 clamp(34px, 3.6vw, 52px)/1 'IBM Plex Mono', monospace; color: #eef1ec; }
       #kmh small { font-size: 0.32em; letter-spacing: 0.2em; color: #8fb0b4; margin-left: 6px; }
       #clock { font: 500 13px/1 'IBM Plex Mono', monospace; letter-spacing: 0.2em; color: #f2c45a; margin-top: 8px; }

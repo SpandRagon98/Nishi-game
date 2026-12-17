@@ -13,6 +13,7 @@ import { audio, FORCE_MUTE } from '../../audio/engine';
 import maUrl from '../notalone/cast/ma.glb?url';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
+import { TOUCH, touchpad } from '../touchpad';
 import { fillCity, litWindows } from './fill';
 import carUrl from '../story/road/assets/car.glb?url';
 import hatchUrl from './assets/hatch.glb?url';
@@ -277,7 +278,7 @@ function railPush(p: THREE.Vector2, r: number) {
 /* ───────────────────────────── the renderer ───────────────────────────── */
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 const scene = new THREE.Scene();
@@ -2551,6 +2552,21 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => held.delete(e.code));
 addEventListener('blur', () => held.clear());
 const key = (...c: string[]) => c.some((k) => held.has(k));
+// phones: the left thumb steers; the pedals and the rest are buttons on the right
+touchpad({
+  stick: 'steer',
+  buttons: [
+    { label: 'HAND', code: 'Space' },
+    { label: 'BRAKE', code: 'KeyS' },
+    { label: 'GAS', code: 'KeyW', big: true },
+    { label: 'HORN', code: 'KeyH' },
+    { label: 'ROAD', code: 'KeyR' },
+    { label: 'BACK', code: 'KeyC' },
+  ],
+  help: 'LEFT THUMB — STEER · GAS — DRIVE · BRAKE — BRAKE, REVERSE<br />HAND — HANDBRAKE · BACK — LOOK BACK · HORN · ROAD — BACK ON THE ROAD',
+  text: { hint: 'LEFT THUMB — STEER · GAS · BRAKE · HAND — HANDBRAKE · BACK — LOOK BACK' },
+  active: () => st.phase === 'drive',
+});
 
 /* ───────────────────────────── state ───────────────────────────── */
 
@@ -2771,7 +2787,15 @@ function tick(dt: number) {
     if (v.s - st.prog < -60 || v.s < 3 || v.s > RLEN - 3 || (v.dir < 0 && roadAt(v.s).oneWay)) {
       let s = st.prog + rnd(120, 190);
       for (let k = 0; k < 6 && v.dir < 0 && roadAt(clamp(s, 10, RLEN - 10)).oneWay; k++) s += 40;
-      v.s = clamp(s, 10, RLEN - (v.dir > 0 ? 40 : 10));
+      // near the market there is no road left in the mist to come back on: gone for the night (clamping it
+      // to the end put it in plain sight, a taxi out of nowhere at the gate)
+      if (s > RLEN - 40) {
+        v.root.visible = false;
+        v.parked = true;
+        v.p.set(1e5, 1e5); // and out of the way of the car
+        continue;
+      }
+      v.s = s;
       v.v = v.vmax;
     }
     placeVeh(v);

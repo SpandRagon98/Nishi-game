@@ -579,3 +579,13 @@ body.cine .cine-black { transition: none; }
 .journal-foot { font-family: var(--mono); font-size: clamp(9px, 1.4vh, 11px); color: var(--grey); }
 @media (max-height: 500px) { .journal .story-latest { -webkit-line-clamp: 6; } .journal .objectives small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } }
 @media (max-width: 560px) { .journal-inner { grid-template-columns: 1fr 1fr; } .journal-inner section:last-child { grid-column: 1 / -1; } }
+
+/* phones in a browser tab: the offer to install (ui/InstallPrompt.tsx), over everything, upright or sideways */
+.install { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: rgba(2, 2, 3, 0.86); }
+.install-card { max-width: 340px; text-align: center; display: grid; gap: 12px; padding: 26px 24px; border: 1px solid rgba(190, 40, 30, 0.45); background: #0a0809; box-shadow: 0 0 60px rgba(120, 20, 20, 0.35); }
+.install-bn { font: 500 30px 'Noto Serif Bengali', serif; color: #8e1c16; }
+.install h2 { margin: 0; font: 500 26px/1.15 'Cormorant Garamond', serif; letter-spacing: 0.06em; color: var(--bone); }
+.install p { margin: 0; font: 400 14px/1.5 'IBM Plex Sans', sans-serif; color: var(--bone-dim); }
+.install-how b { color: var(--bone); font-weight: 500; }
+.install-go { margin-top: 4px; padding: 14px; border: 0; background: #b3281e; color: #fff; font: 500 13px 'IBM Plex Mono', monospace; letter-spacing: 0.2em; text-transform: uppercase; }
+.install-skip { padding: 10px; border: 0; background: none; color: var(--bone-dim); font: 400 12px 'IBM Plex Mono', monospace; letter-spacing: 0.14em; text-decoration: underline; }

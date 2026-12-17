@@ -15,6 +15,7 @@ import recorderUrl from '../story/dream/assets/recorder.glb?url';
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
+import { TOUCH, touchpad } from '../touchpad';
 import { BORN, familyPhoto } from './family';
 import mapUrl from './assets/ma_map.jpg?url';
 import { briefcase, cable, microphone, mixer, reelDeck, researchWall, scope } from './maprops';
@@ -71,7 +72,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /* ───────────────────────────── the renderer ───────────────────────────── */
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1 : 1.25));
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
@@ -934,6 +935,16 @@ addEventListener('pointermove', (e) => {
 });
 const key = (...c: string[]) => c.some((k) => held.has(k));
 const look = { dx: 0, dy: 0 };
+// phones: walk with the left thumb, look with the right, USE (or the prompt itself) for E
+touchpad({
+  stick: 'walk',
+  buttons: [{ label: 'TORCH', code: 'KeyF' }, { label: 'JUMP', code: 'Space' }, { label: 'USE', code: 'KeyE', big: true }],
+  look: (dx, dy) => ((look.dx += dx * 0.0044), (look.dy += dy * 0.0038)),
+  help: 'LEFT THUMB — WALK (TO THE EDGE TO HURRY) · RIGHT THUMB — LOOK<br />USE — LOOK AT, PICK UP, OPEN · TORCH — PHONE TORCH',
+  text: { hint: 'LEFT THUMB — WALK · RIGHT THUMB — LOOK · USE — INTERACT', inspectHelp: 'DRAG — TURN IT · TAP USE — PUT IT BACK' },
+  taps: ['act'],
+  active: () => st.phase === 'play' && st.endAt < 0 && !lockOn(),
+});
 
 /* ───────────────────────────── words ───────────────────────────── */
 
@@ -2689,7 +2700,7 @@ function tick() {
   // (seated, E gets her up; so does walking)
   if (canStand && key('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'KeyD')) sit!.up = t;
   if (target || canStand) {
-    actEl.innerHTML = `<b>E</b>${target ? target.verb() : 'STAND UP'}`;
+    actEl.innerHTML = `<b>${TOUCH ? 'TAP' : 'E'}</b>${target ? target.verb() : 'STAND UP'}`;
     actEl.classList.add('on');
   } else actEl.classList.remove('on');
   if (useAsked) {

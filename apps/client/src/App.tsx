@@ -8,6 +8,7 @@ import { getTextures } from './three/textures';
 import { GameView } from './ui/GameView';
 import { Boot, Loading } from './ui/Loading';
 import { Lobby } from './ui/Lobby';
+import { InstallPrompt } from './ui/InstallPrompt';
 import { MainMenu } from './ui/MainMenu';
 import { Prologue } from './ui/Prologue';
 import { CharacterSelect, Chapters, Credits, SettingsScreen, Unlocks } from './ui/Screens';
@@ -55,9 +56,9 @@ export function App() {
     void useApp.getState().initProfile();
     void getTextures(graphicsProfile(useApp.getState().settings.graphics).textureSize, setBootProgress).then(() => setBooted(true));
     document.documentElement.classList.toggle('touch', TOUCH);
-    const unlock = () => {
-      // phones play fullscreen and sideways; browsers only allow it from a tap
-      if (TOUCH && !document.fullscreenElement) void enterFullscreen();
+    const unlock = (e: Event) => {
+      // phones play fullscreen and sideways; browsers only allow it from a tap (not the install offer's)
+      if (TOUCH && !document.fullscreenElement && !(e.target as Element | null)?.closest?.('.install')) void enterFullscreen();
       audio.unlock();
       audio.startAmbience();
       music.kick();
@@ -109,6 +110,7 @@ export function App() {
       {screen === 'loading' && <Loading />}
       {screen === 'game' && <GameView />}
       <MenuToasts />
+      <InstallPrompt />
     </div>
   );
 }
