@@ -85,16 +85,34 @@ code { font-family: var(--mono); color: var(--amber); font-size: 0.9em; }
 
 /* main menu */
 .menu-canvas, .game-canvas { position: absolute !important; inset: 0; }
+/* the menu's still background: black, a dried-blood glow, film grain that does not move, her name in the dark */
+.menu { background: #040304; }
+.menu-still {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 70% at 74% 52%, rgba(110, 14, 12, 0.32), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 12% 12%, rgba(90, 10, 10, 0.18), transparent 70%),
+    linear-gradient(180deg, #070506 0%, #030203 100%);
+}
+.menu-still::after {
+  content: ''; position: absolute; inset: 0; opacity: 0.16; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -0.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.menu-ghost {
+  position: absolute; right: -3vw; top: 50%; transform: translateY(-52%);
+  font-family: 'Noto Serif Bengali', serif; font-size: min(46vw, 78vh); line-height: 1; color: #5a0c0a;
+  opacity: 0.22; filter: blur(2px); text-shadow: 0 0 80px rgba(150, 20, 16, 0.6); user-select: none;
+}
 .menu-shade {
   position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(5,5,6,0.96) 0%, rgba(5,5,6,0.82) 32%, rgba(5,5,6,0.25) 62%, rgba(5,5,6,0.5) 100%),
-    radial-gradient(ellipse at 70% 50%, transparent 30%, rgba(0,0,0,0.6) 100%);
+  background: linear-gradient(90deg, rgba(4,3,4,0.92) 0%, rgba(4,3,4,0.6) 36%, transparent 70%),
+    radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0,0,0,0.85) 100%);
 }
 .menu-inner { position: absolute; inset: 0; z-index: 4; padding: 6vh 6vw; display: flex; flex-direction: column; }
 .brand-bengali { font-family: 'Noto Serif Bengali', serif; font-size: 24px; color: var(--crimson-hi); letter-spacing: 0; opacity: 0.85; }
 .brand-title {
   font-family: var(--serif); font-weight: 500; font-size: clamp(64px, 9vw, 132px); letter-spacing: 0.32em; margin: 0;
-  line-height: 0.95; color: #e9e2d2; text-shadow: 0 0 40px rgba(143, 29, 26, 0.35);
+  line-height: 0.95; color: #e9e2d2; text-shadow: 0 0 40px rgba(143, 29, 26, 0.35), 0 0 2px rgba(196, 54, 43, 0.5), 0 6px 30px #000;
 }
 .brand-title.small { font-size: 72px; }
 .brand-sub { font-family: var(--mono); letter-spacing: 0.6em; font-size: 13px; color: var(--bone-dim); margin-top: 8px; }
@@ -111,7 +129,7 @@ code { font-family: var(--mono); color: var(--amber); font-size: 0.9em; }
 .menu-item.hover .menu-label { color: #f1ebdd; }
 .menu-item.hover .menu-sub { opacity: 1; max-height: 20px; }
 .menu-foot { display: flex; gap: 28px; margin-top: 4vh; font-family: var(--mono); font-size: 11px; color: var(--grey); letter-spacing: 0.08em; }
-.rec { color: var(--crimson-hi); animation: blink 1.6s steps(2) infinite; }
+.rec { color: var(--crimson-hi); }
 @keyframes blink { 50% { opacity: 0.2; } }
 
 /* generic screens */

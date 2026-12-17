@@ -12,6 +12,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { audio, FORCE_MUTE } from '../../audio/engine';
 import maUrl from '../notalone/cast/ma.glb?url';
 import { sound } from '../story/sound';
+import { chapterCard } from '../titlecard';
+import { fillCity, litWindows } from './fill';
 import carUrl from '../story/road/assets/car.glb?url';
 import hatchUrl from './assets/hatch.glb?url';
 import plan from './assets/map.json';
@@ -53,7 +55,6 @@ const clockEl = $('clock');
 const objEl = $('objective');
 const objText = $('objText');
 const hintEl = $('hint');
-const playBtn = $<HTMLButtonElement>('play');
 
 const V2 = THREE.Vector2;
 const V3 = THREE.Vector3;
@@ -163,6 +164,19 @@ function inside(p: THREE.Vector2, poly: THREE.Vector2[]) {
   }
   return c;
 }
+/** a wall put up after the district's (fill.ts): into the grid the car hits, and onto the plan */
+function addWall(ring: THREE.Vector2[]) {
+  const q: Poly = { p: ring.map((v) => v.clone()), x0: Math.min(...ring.map((v) => v.x)), x1: Math.max(...ring.map((v) => v.x)), z0: Math.min(...ring.map((v) => v.y)), z1: Math.max(...ring.map((v) => v.y)) };
+  polys.push(q);
+  for (let gx = Math.floor(q.x0 / GRID); gx <= Math.floor(q.x1 / GRID); gx++)
+    for (let gz = Math.floor(q.z0 / GRID); gz <= Math.floor(q.z1 / GRID); gz++) {
+      const k = `${gx},${gz}`;
+      (grid.get(k) ?? grid.set(k, []).get(k)!).push(q);
+    }
+  planPoly(ring.map((v) => [v.x, -v.y]));
+}
+const parkRings = (plan.parks as number[][][]).map((ring) => ring.map(([x, y]) => B(x, y)));
+const inPark = (p: THREE.Vector2) => parkRings.some((ring) => inside(p, ring));
 const _q = new V2();
 const _e = new V2();
 /** how far to move a circle at p (radius r) out of the walls: null when it is clear */
@@ -231,8 +245,10 @@ function nearOtherRoad(p: THREE.Vector2, names: string[]) {
   }
   return best;
 }
-/** things on the road the car cannot pass through (the barricade, the fallen tree, handcarts) */
+/** things on the road the car cannot pass through (the barricade, the fallen tree, handcarts, tree trunks) */
 const blocks: { p: THREE.Vector2; r: number }[] = [];
+/** trees fill.ts plants, grown with the street's own */
+const extraTrees: THREE.Matrix4[] = [];
 /** the railings, as 2 m segments in the walls' grid: the car hits them like a wall */
 const rails = new Map<string, [THREE.Vector2, THREE.Vector2][]>();
 function addRail(a: THREE.Vector2, b: THREE.Vector2) {
@@ -954,7 +970,7 @@ function tarmac(m: THREE.MeshStandardMaterial, name: string) {
   m.onBeforeCompile = (sh) => {
     WORLD_VARYING(sh);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWW; varying vec3 vWN;\n${NOISE}\nfloat gG = 0.0, gW = 0.0, gC = 0.0;`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWW; varying vec3 vWN;\n${NOISE}\nfloat gG = 0.0, gW = 0.0, gC = 0.0, gO = 0.0;`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -963,13 +979,26 @@ function tarmac(m: THREE.MeshStandardMaterial, name: string) {
           gG = n2(q * 6.0) * 0.45 + n2(q * 19.0) * 0.35 + n2(q * 53.0) * 0.2;
           float patchy = smoothstep(0.6, 0.62, n2(q * 0.23 + n2(q * 0.8) * 0.9 + 11.0));
           float cr = abs(n2(q * 0.55 + n2(q * 2.7) * 0.7 + 5.0) - 0.5);
-          gC = (1.0 - smoothstep(0.0008, 0.003 + fwidth(cr) * 0.6, cr)) * smoothstep(0.45, 0.7, n2(q * 0.13 + 2.0)) * 0.6 * (1.0 - smoothstep(5.0, 16.0, length(vViewPosition)));
+          gC = (1.0 - smoothstep(0.0008, 0.003 + fwidth(cr) * 0.6, cr)) * smoothstep(0.45, 0.7, n2(q * 0.13 + 2.0)) * 0.7 * (1.0 - smoothstep(8.0, 30.0, length(vViewPosition)));
           gW = max(${wetMin.toFixed(2)}, wetAt(q)) * smoothstep(0.7, 0.95, vWN.y);
-          vec3 base = diffuseColor.rgb * ${stripe ? '(0.75 + 0.25 * gG)' : '(0.5 + 0.75 * gG * gG)'} * mix(1.0, ${stripe ? '1.0' : '0.72'}, patchy) * (1.0 - gC * 0.3);
+          // the fine grain melts to its mean far off (no flat grey, no shimmer)
+          float far = smoothstep(10.0, 40.0, length(vViewPosition));
+          float grain = mix(${stripe ? '(0.75 + 0.25 * gG)' : '(0.5 + 0.75 * gG * gG)'}, ${stripe ? '0.87' : '0.72'}, far);
+          vec3 base = diffuseColor.rgb * grain * mix(1.0, ${stripe ? '1.0' : '0.72'}, patchy) * (1.0 - gC * 0.35);
+          // the road is never one grey: broad tone, oil where cars wait, cut-in repairs with their tar seams
+          float macro = n2(q * 0.045 + 3.0) * 0.6 + n2(q * 0.17 + 9.0) * 0.4;
+          base *= 0.74 + 0.5 * macro;
+          gO = smoothstep(0.7, 0.8, n2(q * 0.42 + 31.0)) * smoothstep(0.35, 0.6, n2(q * 0.05 + 5.0));
+          base *= 1.0 - ${stripe ? '0.2' : '0.45'} * gO;
+          float pn = n2(q * 0.09 + 17.0);
+          float rep = smoothstep(0.655, 0.665, pn);
+          float seam = 1.0 - smoothstep(0.0, 0.004 + fwidth(pn) * 1.5, abs(pn - 0.66));
+          base = mix(base, base * vec3(0.6, 0.62, 0.66), rep * ${stripe ? '0.5' : '1.0'});
+          base = mix(base, vec3(0.05, 0.05, 0.05), seam * 0.7 * (1.0 - far * 0.6));
           diffuseColor.rgb = mix(base, base * 0.3, gW);
         }`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.4 + 0.3 * gG, 0.26, gW);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.4 + 0.3 * gG, 0.3, gO), 0.26, gW);')
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -1110,6 +1139,7 @@ const car = {
   spin: 0,
   by: 0, // the body's bounce over the potholes
   bv: 0,
+  rough: 0, // how broken the road under it is (0..1)
   wheels: [] as THREE.Object3D[],
   tail: [] as THREE.MeshStandardMaterial[],
   reverse: [] as THREE.MeshStandardMaterial[],
@@ -1698,6 +1728,16 @@ function trees() {
     at[0].push(new THREE.Matrix4().compose(new V3(base.x, 0.35, base.y), lie, new V3(1.1, 1.1, 1.1)));
     for (let k = -2; k <= 12; k++) blocks.push({ p: base.clone().addScaledVector(mouth.n, -k * 0.9), r: 1.1 });
   }
+  // the ones fill.ts planted (the Maidan, the gaps between the terraces)
+  for (const m of extraTrees) at[Math.floor(rnd(0, 3))].push(m);
+  // every standing tree has a trunk the car hits (the fallen one has its own blocks)
+  const pp = new V3();
+  const sc = new V3();
+  for (const list of at)
+    for (const m of list) {
+      m.decompose(pp, new THREE.Quaternion(), sc);
+      if (pp.y < 0.1) blocks.push({ p: new V2(pp.x, pp.z), r: 0.3 * sc.x });
+    }
   kinds.forEach((g, k) => {
     for (const [geo, mat] of [[g.wood, barkM], [g.leaf, leafM]] as const) {
       const im = new THREE.InstancedMesh(geo, mat, at[k].length);
@@ -2250,6 +2290,10 @@ const beacon = (() => {
 
 const [BX0, BY0, BX1, BY1] = plan.bounds as number[];
 const PX = 2; // pixels a metre, on the big plan
+let planPolyFn: ((ring: number[][]) => void) | null = null;
+function planPoly(ring: number[][]) {
+  planPolyFn?.(ring);
+}
 const planCanvas = (() => {
   const c = document.createElement('canvas');
   c.width = (BX1 - BX0) * PX;
@@ -2277,6 +2321,7 @@ const planCanvas = (() => {
     x.stroke();
   }
   for (const b of plan.blds as number[][][]) poly(b, '#1b252a', '#2a383e');
+  planPolyFn = (ring) => poly(ring, '#1b252a', '#2a383e');
   return c;
 })();
 const mctx = mini.getContext('2d')!;
@@ -2537,6 +2582,21 @@ function resetToRoad() {
 
 /* ───────────────────────────── the car, driven ───────────────────────────── */
 
+/** how broken the road is here, 0 (smooth) to 1 (rutted, patched): value noise on the ground, like the tarmac's */
+const h2 = (x: number, y: number) => {
+  const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+function n2(x: number, y: number) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  let fx = x - ix;
+  let fy = y - iy;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  return lerp(lerp(h2(ix, iy), h2(ix + 1, iy), fx), lerp(h2(ix, iy + 1), h2(ix + 1, iy + 1), fx), fy);
+}
+const roughAt = (p: THREE.Vector2) => clamp(n2(p.x * 0.06, p.y * 0.06) * 1.6 - 0.35, 0, 1);
 const L = 2.5;
 const VMAX = 13.6; // ~48 km/h flat out: an old saloon on wet city streets
 const _f = new V2();
@@ -2577,6 +2637,7 @@ function drive(dt: number) {
     if (rp) bump(rp);
     // the barricade, the fallen tree, carts
     for (const b of blocks) {
+      if (Math.abs(b.p.x - c.x) > 3 || Math.abs(b.p.y - c.y) > 3) continue;
       const d = c.distanceTo(b.p);
       if (d < b.r + 0.95 && d > 1e-3) bump(c.clone().sub(b.p).normalize().multiplyScalar(b.r + 0.95 - d));
     }
@@ -2621,6 +2682,14 @@ function drive(dt: number) {
       }
       break;
     }
+  }
+  // broken stretches: the odd jolt through the wheels (and a knock you hear)
+  car.rough = damp(car.rough, roughAt(car.p), 3, dt);
+  const sk = clamp(Math.abs(vf) / 10, 0, 1);
+  if (car.rough > 0.45 && Math.random() < dt * 2.2 * sk * car.rough) {
+    car.bv -= (0.25 + 0.35 * Math.random()) * sk;
+    car.pitch += (Math.random() - 0.5) * 0.012 * sk;
+    if (sk > 0.5 && Math.random() < 0.4) thud(0.2 * sk);
   }
   // the map's edge
   car.p.x = clamp(car.p.x, BX0 + 5, BX1 - 5);
@@ -2713,8 +2782,11 @@ function tick(dt: number) {
   fwd(car.yaw, _f);
   car.root.position.set(car.p.x, 0, car.p.y);
   car.root.rotation.y = car.yaw;
-  car.body.rotation.set(car.pitch, 0, car.roll);
-  car.body.position.y = car.by + 0.008 * Math.sin(car.d * 2.3) * clamp(Math.abs(car.vf) / 10, 0, 1);
+  // the body trembles on the road surface: always a little at speed, more on the broken stretches
+  const vib = clamp(Math.abs(car.vf) / 9, 0, 1) * (0.35 + 0.9 * car.rough);
+  const buzz = Math.sin(car.d * 9.1) * Math.sin(car.d * 3.7 + 1.3) + (Math.random() - 0.5) * 0.6;
+  car.body.rotation.set(car.pitch + vib * 0.0035 * Math.sin(car.d * 7.3), 0, car.roll + vib * 0.005 * Math.sin(car.d * 5.9 + 1));
+  car.body.position.y = car.by + 0.008 * Math.sin(car.d * 2.3) * clamp(Math.abs(car.vf) / 10, 0, 1) + vib * 0.011 * buzz;
   for (const w of car.wheels) {
     w.rotation.x = car.spin;
     if (/F[LR]$/.test(w.name)) w.rotation.y = car.steer * 0.9;
@@ -2821,6 +2893,8 @@ function tick(dt: number) {
   const sh = st.shake * st.shake * 0.35;
   camera.position.x += (Math.random() - 0.5) * sh;
   camera.position.y += (Math.random() - 0.5) * sh;
+  // the lens rides the car: a faint tremor from the road (not over the boot, not on arrival)
+  if (!st.look && st.phase === 'drive') camera.position.y += vib * 0.014 * (Math.sin(T * 41) * 0.6 + (Math.random() - 0.5) * 0.8);
   camera.lookAt(camLook);
   camera.fov = damp(camera.fov, 56 + sp * 0.45, 3, dt);
   camera.updateProjectionMatrix();
@@ -2968,10 +3042,30 @@ function frame() {
 /* ───────────────────────────── start ───────────────────────────── */
 
 if (FORCE_MUTE) document.querySelector('#title .note')!.textContent = 'SOUND OFF — test mode (?mute in the address). Remove ?mute to hear it.';
-Promise.all([load(routeUrl), load(carUrl), load(taxiUrl), load(hatchUrl), load(maUrl)])
+const loaded = Promise.all([load(routeUrl), load(carUrl), load(taxiUrl), load(hatchUrl), load(maUrl)])
   .then(([city, carRoot, taxi, hatch, ma]) => {
     dressCity(city);
+    litWindows(city);
     scene.add(batchCity(city));
+    fillCity({
+      scene,
+      RS,
+      ROADS,
+      sideAt,
+      routeDir,
+      project,
+      wallPush,
+      nearOtherRoad,
+      addWall,
+      inPark,
+      weather,
+      keep: [
+        { p: mouth.p, r: 20 },
+        { p: TOWER, r: 28 },
+      ],
+      bounds: { x0: BX0, x1: BX1, z0: -BY1, z1: -BY0 },
+      trees: extraTrees,
+    });
     dressCar(carRoot);
     dressTraffic(taxi);
     dressTraffic(hatch);
@@ -2984,15 +3078,9 @@ Promise.all([load(routeUrl), load(carUrl), load(taxiUrl), load(hatchUrl), load(m
     ghost.root.visible = true;
     renderer.compile(scene, camera);
     ghost.root.visible = false;
-    playBtn.disabled = false;
-    playBtn.textContent = '▶ DRIVE';
     requestAnimationFrame(frame);
-  })
-  .catch((e) => {
-    console.error(e);
-    playBtn.textContent = 'FAILED TO LOAD';
   });
-playBtn.addEventListener('click', () => {
+chapterCard(loaded, () => {
   sound.start();
   $('title').classList.remove('on');
   document.body.classList.add('playing');
@@ -3006,7 +3094,7 @@ playBtn.addEventListener('click', () => {
   hintEl.classList.add('on');
   cue(9, () => hintEl.classList.remove('on'));
   cue(1.2, () => talk('dv_a_sudder'));
-});
+}, { canvas });
 // started from the game's menu (?story): back to the menu (Chapter 1 stays apart for now)
 const story = new URLSearchParams(location.search).has('story');
 if (story) $('again').textContent = '◂ BACK TO THE MENU';
@@ -3038,6 +3126,10 @@ Object.assign(window, {
     RLEN,
     sideAt,
     project,
+    wallPush,
+    nearOtherRoad,
+    polys,
+    blocks,
     said,
     queue,
     lampList,

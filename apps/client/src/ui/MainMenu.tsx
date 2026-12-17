@@ -4,8 +4,7 @@ import { music } from '../audio/music';
 import { hasReconnectToken } from '../game/net';
 import { runtime } from '../game/runtime';
 import { useApp } from '../state/store';
-import { MenuCanvas } from '../three/GameScene';
-import { click, TapeLines } from './common';
+import { click } from './common';
 
 export function MainMenu() {
   const go = useApp((s) => s.go);
@@ -69,9 +68,11 @@ export function MainMenu() {
 
   return (
     <div className="menu">
-      <MenuCanvas />
+      {/* a still: no station, no video, nothing moving behind the name */}
+      <div className="menu-still" aria-hidden="true">
+        <span className="menu-ghost">নিশি</span>
+      </div>
       <div className="menu-shade" />
-      <TapeLines />
       <div className="menu-inner">
         <header className="brand">
           <div className="brand-bengali">নিশি</div>

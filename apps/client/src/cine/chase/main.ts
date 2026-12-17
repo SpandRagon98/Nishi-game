@@ -10,6 +10,8 @@ import { AXIS, Rig } from '../notalone/avatar';
 import { Hands, faceRig, followLegs, loadPerson, type Kind } from '../notalone/cast';
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
+import { chapterCard } from '../titlecard';
+
 
 /**
  * THE RECURRING DREAM, playable (preview/dream-chase): a first-person level, built to look like the
@@ -33,7 +35,8 @@ const SURGE = 9.45;
 const TURN = 12.6;
 const FACE = 14.5;
 const BURST = 16.4;
-const END = 19.95;
+/** the cut to her waking: before the video's own fade to black (19.2 on), so the face cuts straight to her eyes */
+const END = 19.15;
 
 /** metres a second: the child running, stepping aside, backing off; her mother walking */
 const RUN = 3.7;
@@ -867,9 +870,11 @@ function startCut() {
   void plate.play();
 }
 
-/** the face, the scream: cut to black on the frame, then the morning */
+/** the face, the scream, and on the frame her eyes open: a hard cut, no black between */
 function smash() {
-  st.phase = 'black';
+  st.phase = 'wake';
+  wake.classList.add('on');
+  void wake.play();
   plate.pause();
   plate.classList.remove('on');
   bars.classList.remove('on');
@@ -878,11 +883,6 @@ function smash() {
   for (const b of ['void', 'ghost', 'score'] as const) sfx.bed(b, 0);
   sound.bed('drone', 0);
   subs.classList.remove('on');
-  setTimeout(() => {
-    st.phase = 'wake';
-    wake.classList.add('on');
-    void wake.play();
-  }, 700);
 }
 // the story goes on: the doorbell has rung, and the next scene is the flat (its title card is the click
 // the browser needs before sound and mouse-look); ?mute and the like carry over
@@ -1249,7 +1249,7 @@ plate.src = `${MEDIA}plate.mp4`;
 // (ready on its own surge, so the cut is instant)
 plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
 wake.src = `${MEDIA}wake.mp4`;
-$('play').addEventListener('click', () => void begin());
+chapterCard(loaded, () => void begin(), { canvas });
 requestAnimationFrame(frame);
 
 // for QA in the browser pane: the state, and keys that can be held without a keyboard

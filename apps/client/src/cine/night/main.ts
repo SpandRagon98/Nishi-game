@@ -14,6 +14,7 @@ import maUrl from '../story/dream/assets/ma.glb?url';
 import recorderUrl from '../story/dream/assets/recorder.glb?url';
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
+import { chapterCard } from '../titlecard';
 import { BORN, familyPhoto } from './family';
 import mapUrl from './assets/ma_map.jpg?url';
 import { briefcase, cable, microphone, mixer, reelDeck, researchWall, scope } from './maprops';
@@ -60,7 +61,6 @@ const dot = $('dot');
 const objEl = $('objective');
 const objText = $('objText');
 const helpEl = $('inspectHelp');
-const playBtn = $<HTMLButtonElement>('play');
 
 const ramp = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const smooth = (k: number) => k * k * (3 - 2 * k);
@@ -987,6 +987,8 @@ const st = {
   cassette: false,
   tapeAt: -1,
   endAt: -1,
+  /** seconds of the fade to black before endAt */
+  fadeFor: 2.2,
   // Ma's Room
   maKey: false,
   maOpen: false,
@@ -1589,11 +1591,12 @@ function dress(photo: THREE.Texture | null, cassetteSrc: THREE.Object3D, recorde
     when: () => !MA && st.cassette && !insp && st.endAt < 0,
     verb: () => 'PLAY THE CASSETTE',
     use: () => {
-      // in, the door shut on it, PLAY: then only the tape's hiss
+      // in, the door shut on it, PLAY: and at once the fade into the tape's cutscene (no wait)
       sfx.insert();
-      setTimeout(() => sfx.shut(), 700);
-      setTimeout(() => (sfx.play(), (st.tapeAt = now())), 1500);
-      st.endAt = now() + 7;
+      setTimeout(() => sfx.shut(), 350);
+      setTimeout(() => (sfx.play(), (st.tapeAt = now())), 700);
+      st.endAt = now() + 1.3;
+      st.fadeFor = 1.2;
       objective('');
     },
   });
@@ -2863,7 +2866,7 @@ function tick() {
     renderer.setRenderTarget(null);
   }
   film.uniforms.uInspect.value = inK;
-  if (st.endAt > 0) film.uniforms.uFade.value = smooth(ramp(t, st.endAt - 2.2, st.endAt));
+  if (st.endAt > 0) film.uniforms.uFade.value = smooth(ramp(t, st.endAt - st.fadeFor, st.endAt));
   else film.uniforms.uFade.value = st.phase === 'title' ? 0.6 : 1 - smooth(ramp(t, st.start, st.start + 2.5));
   film.uniforms.uSeed.value = Math.random();
   if (subUntil && t > subUntil) {
@@ -2886,16 +2889,7 @@ async function begin() {
 }
 
 if (FORCE_MUTE) document.querySelector('#title .note')!.textContent = 'SOUND OFF — test mode (?mute in the address). Remove ?mute to hear it.';
-loadAll()
-  .then(() => {
-    playBtn.disabled = false;
-    playBtn.textContent = '▶ PLAY';
-  })
-  .catch((e) => {
-    console.error('[night] loading failed', e);
-    playBtn.textContent = 'COULD NOT LOAD — see the console';
-  });
-playBtn.addEventListener('click', () => void begin());
+chapterCard(loadAll(), () => void begin(), { canvas });
 // started from the game's menu (?story): back to the menu (Chapter 1 stays apart for now); otherwise the
 // prologue from the top
 const story = new URLSearchParams(location.search).has('story');
