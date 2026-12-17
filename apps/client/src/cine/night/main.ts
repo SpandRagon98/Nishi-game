@@ -42,7 +42,8 @@ import { briefcase, cable, microphone, mixer, reelDeck, researchWall, scope } fr
  * almirah, a photograph with the date (family.ts); in the briefcase, the map to Nishipur Junction.
  */
 
-const MEDIA = '/preview/night-flat/media/';
+/** relative, so it works from both pages this script runs (night-flat, ma-room) and under the hosted base */
+const MEDIA = '../night-flat/media/';
 const H = 3.1;
 const EYE = 1.56;
 const WALK = 1.35;
@@ -2727,7 +2728,7 @@ function tick() {
       void audio.ctx?.suspend();
       // the story goes on: after the tape, Ma's Room; after Ma's Room (Kabir pulls up outside), the drive
       const tape = $<HTMLVideoElement>('tape');
-      const next = () => (location.href = `/preview/${MA ? 'kolkata-drive' : 'ma-room'}/${location.search}`);
+      const next = () => (location.href = `../${MA ? 'kolkata-drive' : 'ma-room'}/${location.search}`);
       tape.muted = FORCE_MUTE;
       tape.classList.add('on');
       tape.onended = next;
@@ -2894,7 +2895,7 @@ chapterCard(loadAll(), () => void begin(), { canvas });
 // prologue from the top
 const story = new URLSearchParams(location.search).has('story');
 if (story) $('again').textContent = '◂ BACK TO THE MENU';
-$('again').addEventListener('click', () => (location.href = MA ? location.href : story ? `/${location.search.replace('?story', '').replace(/^&/, '?')}` : `/preview/dream-chase/${location.search}`));
+$('again').addEventListener('click', () => (location.href = MA ? location.href : story ? `../../${location.search.replace('?story', '').replace(/^&/, '?')}` : `../dream-chase/${location.search}`));
 requestAnimationFrame(frame);
 
 // QA in the browser pane: the state, where she stands, and keys that can be held without a keyboard

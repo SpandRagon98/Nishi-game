@@ -3098,7 +3098,7 @@ chapterCard(loaded, () => {
 // started from the game's menu (?story): back to the menu (Chapter 1 stays apart for now)
 const story = new URLSearchParams(location.search).has('story');
 if (story) $('again').textContent = '◂ BACK TO THE MENU';
-$('again').addEventListener('click', () => (story ? (location.href = `/${location.search.replace('?story', '').replace(/^&/, '?')}`) : location.reload()));
+$('again').addEventListener('click', () => (story ? (location.href = `../../${location.search.replace('?story', '').replace(/^&/, '?')}`) : location.reload()));
 
 // QA (dev): step the world without rAF (a hidden pane throttles it), read the state, jump along the route
 Object.assign(window, {

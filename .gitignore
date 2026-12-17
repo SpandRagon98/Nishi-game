@@ -22,18 +22,18 @@ apps/client/src/cine/notalone/models/
 apps/client/src/cine/story/dream/assets/*
 # (but not the eyelid measurements the dream set imports: numbers, no model data)
 !apps/client/src/cine/story/dream/assets/aditi4_lids.json
+!apps/client/src/cine/story/dream/assets/cassette.glb
+!apps/client/src/cine/story/dream/assets/ma.glb
+!apps/client/src/cine/story/dream/assets/recorder.glb
 
 # generated prologue video clips (scripts/dream/video)
 scripts/dream/video/out/
 
 # the night flat preview: furniture baked from the purchased soviet props pack (never in the repo)
-apps/client/preview/night-flat/media/
 
 # the tape cutscene preview: the rendered video (scripts/dream/video/cutscene2)
-apps/client/preview/the-tape/media/
 
 # Ma's Room preview: cutscene 3's render (scripts/dream/video/cutscene3)
-apps/client/preview/ma-room/media/
 
 # Remotion renders (far too big for git; rebuilt from each cutscene's README)
 scripts/dream/video/*/out/
@@ -44,4 +44,5 @@ scripts/dream/video/gemini/refs/
 scripts/dream/video/gemini/refs_c2/
 
 # Kabir's car model: source licence unchecked, kept out of the public repo
-apps/client/src/cine/story/road/assets/car.glb
+# the prologue videos as rendered (huge); media/ holds the web encodes
+apps/client/preview/*/media/orig/

@@ -29,7 +29,7 @@ import { chapterCard } from '../titlecard';
  * silent.
  */
 
-const MEDIA = '/preview/dream-chase/media/';
+const MEDIA = 'media/';
 /** the video's own white surge, and its cues after it (seconds of the Gemini video) */
 const SURGE = 9.45;
 const TURN = 12.6;
@@ -888,7 +888,7 @@ function smash() {
 // the browser needs before sound and mouse-look); ?mute and the like carry over
 wake.addEventListener('ended', () => {
   st.phase = 'end';
-  location.href = `/preview/night-flat/${location.search}`;
+  location.href = `../night-flat/${location.search}`;
 });
 
 function once(id: string, at: number, vt: number, run: () => void) {

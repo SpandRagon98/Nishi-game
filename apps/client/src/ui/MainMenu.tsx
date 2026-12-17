@@ -19,10 +19,10 @@ export function MainMenu() {
   }, []);
 
   const playSolo = (prologue: boolean) => {
-    // the prologue (the dream, the doorbell, the tape) is its own pages, on the dev server only for now:
-    // its media is git-ignored. It ends back at this menu; Chapter 1 is kept apart from it until the user
-    // asks for them to be joined. The hosted build keeps the old prologue.
-    if (prologue && import.meta.env.DEV) return void (location.href = `/preview/dream-chase/?story${location.search.replace('?', '&')}`);
+    // the prologue (the dream, the doorbell, the tape, Ma's room, the drive) is its own pages, here and on
+    // the hosted build (relative, for its /<repo>/ base). It ends back at this menu; Chapter 1 is kept apart
+    // from it until the user asks for them to be joined.
+    if (prologue) return void (location.href = `preview/dream-chase/?story${location.search.replace('?', '&')}`);
     useApp.setState({ start: { kind: 'solo' } });
     go(prologue ? 'prologue' : 'loading');
   };
@@ -36,12 +36,8 @@ export function MainMenu() {
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('studio') && !runtime.studio.on) studio();
   }, []);
   const items: { label: string; sub: string; act: () => void }[] = [
-    import.meta.env.DEV
-      ? { label: 'Begin the Story', sub: 'The dream, the doorbell, the tape', act: () => playSolo(true) }
-      : seen
-        ? { label: 'Continue the Story', sub: 'Chapter 1 · Platform Zero', act: () => playSolo(false) }
-        : { label: 'Begin the Story', sub: 'Start here · the cassette, then Platform Zero', act: () => playSolo(true) },
-    ...(seen && !import.meta.env.DEV ? [{ label: 'Replay the Prologue', sub: "Your mother's cassette", act: () => playSolo(true) }] : []),
+    { label: 'Begin the Story', sub: 'The dream, the doorbell, the tape', act: () => playSolo(true) },
+    ...(seen && !import.meta.env.DEV ? [{ label: 'Continue the Story', sub: 'Chapter 1 · Platform Zero', act: () => playSolo(false) }] : []),
     // the hosted build (GitHub Pages) has no game server, so it is story-only. In dev, Multiplayer and the
     // chapter list (both the station's gameplay) are hidden while the story is only the prologue
     ...(import.meta.env.VITE_SOLO_ONLY || import.meta.env.DEV ? [] : [{ label: 'Multiplayer', sub: hasReconnectToken() ? 'Rejoin your last room, or start a new one' : '1–4 survivors · optional playable Caller', act: () => go('lobby') }]),
