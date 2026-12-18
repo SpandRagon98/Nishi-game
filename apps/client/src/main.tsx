@@ -1,10 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { applyScreen } from './screen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import './styles.css';
 
 // StrictMode is intentionally not used: its double-mount would tear down and recreate the
 // Rapier character controllers and WebGL resources on every mount in development.
+applyScreen();
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <App />

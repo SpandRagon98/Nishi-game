@@ -11,6 +11,7 @@ import { useApp } from '../state/store';
 import { Humanoid, type AnimState } from '../three/Characters';
 import { CallerFigure } from '../three/Ghost';
 import { Btn, ScreenFrame, Segmented, Slider, Toggle } from './common';
+import { applyScreen, screenMode } from '../screen';
 
 // ───────────────────────────── character select ─────────────────────────────
 
@@ -216,6 +217,7 @@ export function SettingsPanel() {
   const updateProfile = useApp((st) => st.updateProfile);
   const [name, setName] = useState(profile.name);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [screen, setScreen] = useState(screenMode);
   return (
     <div className="settings-grid">
       <section className="panel">
@@ -232,6 +234,9 @@ export function SettingsPanel() {
         <Segmented label="Preset" value={s.graphics} options={[{ v: 'auto', l: `Auto (${autoTier})` }, { v: 'low', l: 'Low' }, { v: 'medium', l: 'Medium' }, { v: 'high', l: 'High' }]} onChange={(v) => set({ graphics: v })} />
         <Slider label="Brightness" value={s.brightness} min={0.6} max={1.8} onChange={(v) => set({ brightness: v })} format={(v) => v.toFixed(2)} />
         <Slider label="Field of view" value={s.fov} min={60} max={95} step={1} onChange={(v) => set({ fov: v })} format={(v) => `${v}°`} />
+        {matchMedia('(pointer: coarse)').matches && (
+          <Segmented label="Screen (phones)" value={screen} options={[{ v: 'fit', l: 'Fit to screen' }, { v: 'full', l: 'Full screen' }]} onChange={(v) => (applyScreen(v), setScreen(v))} />
+        )}
         <Toggle label="Show frame rate" hint="FPS, render scale and draw calls in the corner" value={s.showFps} onChange={(v) => set({ showFps: v })} />
         <p className="muted small">Auto picks a profile for this device; in play, render resolution then adapts to hold 45–60 fps. High adds flashlight shadows and ambient occlusion. Texture quality changes apply on the next load.</p>
       </section>

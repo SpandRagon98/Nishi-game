@@ -880,7 +880,8 @@ function startCut() {
   bars.classList.add('on');
   plate.playbackRate = 1;
   // an iPhone loads no video before it plays, so the seek to the surge may not have held: make sure
-  if (Math.abs(plate.currentTime - SURGE) > 0.3) plate.currentTime = SURGE;
+  if (plate.readyState === 0) plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
+  else if (Math.abs(plate.currentTime - SURGE) > 0.3) plate.currentTime = SURGE;
   playVideo(plate);
 }
 
@@ -1266,6 +1267,16 @@ if (FORCE_MUTE) document.querySelector('#title .note')!.textContent = 'SOUND OFF
 plate.src = `${MEDIA}plate.mp4`;
 // (ready on its own surge, so the cut is instant)
 plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
+// the whole cut in memory before the chase ends: an iPhone fetches nothing before a video plays, so at the
+// cut it would start streaming 10 MB from the middle of the file (stalls, black frames)
+void fetch(`${MEDIA}plate.mp4`)
+  .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`))))
+  .then((b) => {
+    if (st.phase !== 'title' && st.phase !== 'play') return; // (too late: it streams)
+    plate.src = URL.createObjectURL(b);
+    plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
+  })
+  .catch(() => {});
 wake.src = `${MEDIA}wake.mp4`;
 // phones only play a video with sound when a tap starts it: the first tap unlocks both for later
 primeVideos(plate, wake);
