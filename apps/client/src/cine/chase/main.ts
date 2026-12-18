@@ -11,6 +11,7 @@ import { Hands, faceRig, followLegs, loadPerson, type Kind } from '../notalone/c
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
+import { primeVideos, playVideo } from '../playvid';
 import { TOUCH, touchpad } from '../touchpad';
 
 
@@ -878,14 +879,14 @@ function startCut() {
   plate.classList.add('on');
   bars.classList.add('on');
   plate.playbackRate = 1;
-  void plate.play();
+  playVideo(plate);
 }
 
 /** the face, the scream, and on the frame her eyes open: a hard cut, no black between */
 function smash() {
   st.phase = 'wake';
   wake.classList.add('on');
-  void wake.play();
+  playVideo(wake);
   plate.pause();
   plate.classList.remove('on');
   bars.classList.remove('on');
@@ -897,10 +898,12 @@ function smash() {
 }
 // the story goes on: the doorbell has rung, and the next scene is the flat (its title card is the click
 // the browser needs before sound and mouse-look); ?mute and the like carry over
-wake.addEventListener('ended', () => {
+const toFlat = () => {
   st.phase = 'end';
   location.href = `../night-flat/${location.search}`;
-});
+};
+wake.addEventListener('ended', toFlat);
+wake.addEventListener('error', toFlat); // (a video that cannot load: straight on, never stuck)
 
 function once(id: string, at: number, vt: number, run: () => void) {
   if (vt >= at && !st.cues.has(id)) {
@@ -1260,6 +1263,8 @@ plate.src = `${MEDIA}plate.mp4`;
 // (ready on its own surge, so the cut is instant)
 plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
 wake.src = `${MEDIA}wake.mp4`;
+// phones only play a video with sound when a tap starts it: the first tap unlocks both for later
+primeVideos(plate, wake);
 chapterCard(loaded, () => void begin(), { canvas });
 requestAnimationFrame(frame);
 

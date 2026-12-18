@@ -15,6 +15,7 @@ import recorderUrl from '../story/dream/assets/recorder.glb?url';
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
+import { primeVideos, playVideo } from '../playvid';
 import { TOUCH, touchpad } from '../touchpad';
 import { BORN, familyPhoto } from './family';
 import mapUrl from './assets/ma_map.jpg?url';
@@ -945,6 +946,8 @@ touchpad({
   taps: ['act'],
   active: () => st.phase === 'play' && st.endAt < 0 && !lockOn(),
 });
+// phones only play a video with sound when a tap starts it: the first tap unlocks the tape for later
+primeVideos(document.getElementById('tape') as HTMLVideoElement);
 
 /* ───────────────────────────── words ───────────────────────────── */
 
@@ -1048,6 +1051,15 @@ const gltf = new GLTFLoader().setDRACOLoader(draco);
 const texLoader = new THREE.TextureLoader();
 const tex = (n: string, srgb: boolean) =>
   texLoader.loadAsync(MEDIA + n).then((t) => {
+    // a phone (an iPhone above all) closes a page that holds too much: the 4096² sheet at half size there
+    const img = t.image as HTMLImageElement;
+    if (TOUCH && img.width > 2048) {
+      const c = document.createElement('canvas');
+      c.width = img.width / 2;
+      c.height = img.height / 2;
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      t.image = c as unknown as HTMLImageElement;
+    }
     t.flipY = false;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = 8;
@@ -2743,8 +2755,8 @@ function tick() {
       tape.muted = FORCE_MUTE;
       tape.classList.add('on');
       tape.onended = next;
-      tape.onerror = next; // (its git-ignored render missing: straight on)
-      tape.play().catch(next);
+      tape.onerror = next; // (its render missing: straight on)
+      playVideo(tape);
     }
   }
   st.fear += (0.35 - st.fear) * (1 - Math.exp(-dt * 0.08));

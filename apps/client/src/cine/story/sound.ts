@@ -52,13 +52,21 @@ class StorySound {
     this.out.connect(audio.buses.ambience);
     this.talk = ctx.createGain();
     this.talk.connect(audio.buses.dialogue);
-    if (ctx.state !== 'running') {
-      const go = () => {
-        audio.unlock();
-        if (ctx.state === 'running') for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, go, true);
-      };
-      for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, go, true);
-    }
+    // iPhone: game sound, not ringer sound, so the silent switch does not mute it (Safari 16.4+)
+    const session = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
+    // the next tap or key starts the sound; on an iPhone, again after it is "interrupted" (a call, another
+    // app's sound), which only a tap may undo. (A page's own suspend, the flat under its tape, is left alone.)
+    const go = () => {
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      audio.unlock();
+      if (ctx.state === 'running') for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, go, true);
+    };
+    const arm = () => {
+      if (ctx.state !== 'running') for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, go, true);
+    };
+    arm();
+    ctx.addEventListener('statechange', () => (ctx.state as string) === 'interrupted' && arm());
     for (const url of Object.values(VOICE)) void this.buffer(url);
   }
 
