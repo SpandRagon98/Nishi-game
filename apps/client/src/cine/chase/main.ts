@@ -879,6 +879,8 @@ function startCut() {
   plate.classList.add('on');
   bars.classList.add('on');
   plate.playbackRate = 1;
+  // an iPhone loads no video before it plays, so the seek to the surge may not have held: make sure
+  if (Math.abs(plate.currentTime - SURGE) > 0.3) plate.currentTime = SURGE;
   playVideo(plate);
 }
 
@@ -1247,6 +1249,8 @@ if (rvfc) {
 async function begin() {
   $('title').classList.remove('on');
   sound.start();
+  // a phone's small speaker loses the voices under the tunnel's beds: the beds down, the voices up there
+  if (TOUCH) audio.setVolumes({ ambience: 0.5, effects: 0.5, dialogue: 1.4 }); // (from 0.8, 0.85, 0.9)
   void loadWhispers();
   await loaded;
   st.phase = 'play';

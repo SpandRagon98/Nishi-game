@@ -45,6 +45,10 @@ class StorySound {
 
   /** inside a tap (browsers start sound only from a gesture) */
   start() {
+    // iPhone: game sound, not ringer sound, so the silent switch does not mute it (Safari 16.4+). Set
+    // before the sound starts: a session already running keeps its old kind
+    const session = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
     audio.unlock();
     const ctx = this.ctx;
     if (!ctx || this.out) return;
@@ -52,9 +56,6 @@ class StorySound {
     this.out.connect(audio.buses.ambience);
     this.talk = ctx.createGain();
     this.talk.connect(audio.buses.dialogue);
-    // iPhone: game sound, not ringer sound, so the silent switch does not mute it (Safari 16.4+)
-    const session = (navigator as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
     // the next tap or key starts the sound; on an iPhone, again after it is "interrupted" (a call, another
     // app's sound), which only a tap may undo. (A page's own suspend, the flat under its tape, is left alone.)
     const go = () => {

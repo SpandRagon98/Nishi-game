@@ -67,6 +67,7 @@
       #inspectHelp { bottom: 4vh; top: auto; font-size: 11px; }
       @media (prefers-reduced-motion: reduce) { #objective.new #objText { animation: none; } }
     </style>
+    <link rel="stylesheet" href="/src/cine/titlecard.css" />
   </head>
   <body>
     <!-- dev-server only: `vite build` builds index.html alone, so this page never ships -->
@@ -103,7 +104,7 @@
     </div>
 
     <!-- cutscene 3, Kabir outside: rendered by scripts/dream/video/cutscene3 (git-ignored media) -->
-    <video id="tape" src="media/nishi_cutscene3.mp4" playsinline preload="auto"></video>
+    <video id="tape" src="media/nishi_cutscene3.mp4" playsinline preload="metadata"></video>
 
     <div id="end" class="layer">
       <div class="card">

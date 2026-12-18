@@ -6,6 +6,30 @@
  */
 export const TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 
+// an iPhone has no fullscreen for pages: the nearest is drawing under the notch (viewport-fit=cover),
+// which the player switches; the choice is kept for the other chapters
+const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (IOS) {
+  const vp = document.querySelector<HTMLMetaElement>('meta[name=viewport]')!;
+  const base = vp.content.replace(/,\s*viewport-fit=cover/, '');
+  const css = document.createElement('style');
+  css.textContent = `.tp-full { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60;
+    padding: 6px 11px; border: 1px solid rgba(207,227,228,0.3); background: rgba(0,0,0,0.45); color: #cfe3e4;
+    font: 500 10px/1 'IBM Plex Mono', monospace; letter-spacing: 0.18em; -webkit-tap-highlight-color: transparent; }`;
+  document.head.appendChild(css);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'tp-full';
+  const set = (on: boolean) => {
+    vp.content = on ? `${base}, viewport-fit=cover` : base;
+    b.textContent = on ? 'FIT SCREEN' : 'FULL SCREEN';
+    localStorage.setItem('nishi-ios-full', on ? '1' : '');
+  };
+  b.onclick = () => set(!vp.content.includes('cover'));
+  set(localStorage.getItem('nishi-ios-full') === '1');
+  document.body.appendChild(b);
+}
+
 const send = (type: 'keydown' | 'keyup', code: string) => dispatchEvent(new KeyboardEvent(type, { code }));
 
 const CSS = `
