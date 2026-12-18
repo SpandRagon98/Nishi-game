@@ -21,6 +21,7 @@
   letter-spacing: 0.34em; color: #c4d3d4; }
 .tc-load span { animation: tcPulse 1.4s ease-in-out infinite; }
 .tc-load.done span, .tc-load.bad span { animation: none; }
+.tc-load.tap span { animation: tcPulse 1.4s ease-in-out infinite; color: #fff; }
 .tc-load i { width: min(220px, 30vw); height: 2px; background: rgba(207,227,228,0.18); position: relative; overflow: hidden; }
 .tc-load i::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, #fff, transparent); animation: tcRun 1.3s ease-in-out infinite; }
 .tc-load.done i::after { width: 100%; animation: none; background: #cfe3e4; opacity: 0.6; }

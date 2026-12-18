@@ -14,7 +14,7 @@
 // the look is titlecard.css, which each page links (styled from the first frame)
 
 /** show the card until `ready` resolves (and at least long enough to read it), then fade and `start()` */
-export function chapterCard(ready: Promise<unknown>, start: () => void, o: { canvas?: HTMLElement; readMs?: number } = {}) {
+export function chapterCard(ready: Promise<unknown>, start: () => void, o: { canvas?: HTMLElement; readMs?: number; tap?: () => void } = {}) {
   const title = document.getElementById('title')!;
   const lines = [...title.querySelectorAll<HTMLElement>('.tc-story p')];
   // the story appears a line at a time (titlecard.css); the card stays until it has all been read
@@ -26,12 +26,28 @@ export function chapterCard(ready: Promise<unknown>, start: () => void, o: { can
     .then(() => {
       load?.classList.add('done');
       if (label) label.textContent = 'READY';
-      setTimeout(() => {
+      const go = () => {
         title.classList.add('tc-out');
         setTimeout(() => {
           start();
           title.classList.remove('on', 'tc-out');
         }, 1100);
+      };
+      setTimeout(() => {
+        if (!o.tap) return go();
+        // `tap`: the page needs one real tap first (an iPhone starts sound and unlocks videos only in a tap,
+        // and a drag on the thumbstick is not one); `tap` runs inside it
+        if (label) label.textContent = 'TAP TO BEGIN';
+        load?.classList.add('tap');
+        const onTap = (e: Event) => {
+          if (!e.isTrusted) return;
+          removeEventListener('touchend', onTap, true);
+          removeEventListener('click', onTap, true);
+          o.tap!();
+          go();
+        };
+        addEventListener('touchend', onTap, true);
+        addEventListener('click', onTap, true);
       }, Math.max(600, readMs - (performance.now() - t0)));
     })
     .catch((e) => {

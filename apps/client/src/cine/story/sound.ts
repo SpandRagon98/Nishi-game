@@ -71,6 +71,7 @@ class StorySound {
     // before the sound starts: a session already running keeps its old kind
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = 'playback';
+    unmuteIOS(); // (inside a tap it plays; outside, it is refused and the next tap tries again)
     audio.unlock();
     const ctx = this.ctx;
     if (!ctx || this.out) return;

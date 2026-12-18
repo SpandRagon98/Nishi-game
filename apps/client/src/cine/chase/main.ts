@@ -12,7 +12,7 @@ import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
 import { primeVideos, playVideo } from '../playvid';
-import { TOUCH, touchpad } from '../touchpad';
+import { IOS, TOUCH, touchpad } from '../touchpad';
 
 
 /**
@@ -1279,7 +1279,10 @@ void fetch(`${MEDIA}plate.mp4`)
 wake.src = `${MEDIA}wake.mp4`;
 // phones only play a video with sound when a tap starts it: the first tap unlocks both for later
 primeVideos(plate, wake);
-chapterCard(loaded, () => void begin(), { canvas });
+// an iPhone: the card waits for one tap, and the sound starts inside it (every touch in the chase is a drag,
+// which an iPhone does not count: no sound, and the waking video refused). ?tapcard tries it elsewhere
+const tapFirst = IOS || new URLSearchParams(location.search).has('tapcard');
+chapterCard(loaded, () => void begin(), { canvas, tap: tapFirst ? () => sound.start() : undefined });
 requestAnimationFrame(frame);
 
 // ?diag: what the sound and the videos are doing, on the screen (for a phone with no console)

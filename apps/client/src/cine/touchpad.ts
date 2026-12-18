@@ -7,6 +7,7 @@
 import { applyScreen } from '../screen';
 
 export const TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
+export const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 // Full screen (under the notch) or Fit to screen: the player's choice in Settings
 applyScreen();

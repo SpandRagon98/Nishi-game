@@ -3,12 +3,15 @@
  * keeps clear of them. Chosen in Settings, kept on this device (not in the save), applied on every page.
  */
 export type ScreenMode = 'fit' | 'full';
-const KEY = 'nishi-screen';
+// (a new key: the first one was written on every load with the old default, Fit)
+const KEY = 'nishi-screen-mode';
 
-export const screenMode = (): ScreenMode => (localStorage.getItem(KEY) === 'full' ? 'full' : 'fit');
+/** Full screen unless the player chose Fit */
+export const screenMode = (): ScreenMode => (localStorage.getItem(KEY) === 'fit' ? 'fit' : 'full');
 
-export function applyScreen(mode: ScreenMode = screenMode()) {
-  localStorage.setItem(KEY, mode);
+export function applyScreen(mode?: ScreenMode) {
+  if (mode) localStorage.setItem(KEY, mode);
+  else mode = screenMode();
   const vp = document.querySelector<HTMLMetaElement>('meta[name=viewport]');
   if (!vp) return;
   const base = vp.content.replace(/,\s*viewport-fit=cover/, '');
