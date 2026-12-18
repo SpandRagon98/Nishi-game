@@ -32,7 +32,7 @@ import { TOUCH, touchpad } from '../touchpad';
  */
 
 const MEDIA = 'media/';
-/** the video's own white surge, and its cues after it (seconds of the Gemini video) */
+/** the video's own white surge, and its cues after it (seconds of the Gemini video; plate.mp4 is cut from SURGE on) */
 const SURGE = 9.45;
 const TURN = 12.6;
 const FACE = 14.5;
@@ -879,9 +879,10 @@ function startCut() {
   plate.classList.add('on');
   bars.classList.add('on');
   plate.playbackRate = 1;
-  // an iPhone loads no video before it plays, so the seek to the surge may not have held: make sure
-  if (plate.readyState === 0) plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
-  else if (Math.abs(plate.currentTime - SURGE) > 0.3) plate.currentTime = SURGE;
+  // plate.mp4 is cut from the surge on: it plays from its start, no seek (an iPhone cannot be trusted to
+  // seek a video it has not loaded, and it loads none before it plays)
+  plate.currentTime = 0;
+  st.frameT = 0;
   playVideo(plate);
 }
 
@@ -1218,7 +1219,7 @@ function frame() {
 
 /** the cutscene: the video from its own surge: she stops, her head comes round, the face */
 function cutFrame() {
-  const vt = st.frameT || plate.currentTime;
+  const vt = (st.frameT || plate.currentTime) + SURGE; // (the film's own time: the cut starts at its surge)
   const t = now();
   if (vt < 11.2 && t >= st.nextPant) {
     sfx.foot(1 - ramp(vt, 9.6, 11.2), (st.stepSide = -st.stepSide) * 0.25);
@@ -1265,16 +1266,14 @@ wake.muted = FORCE_MUTE;
 // test mode: say so on the title, so a silent run is never a mystery (open without ?mute for sound)
 if (FORCE_MUTE) document.querySelector('#title .note')!.textContent = 'SOUND OFF — test mode (?mute in the address). Remove ?mute to hear it.';
 plate.src = `${MEDIA}plate.mp4`;
-// (ready on its own surge, so the cut is instant)
-plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
+// (cut from its surge, so the cut starts at its first frame)
 // the whole cut in memory before the chase ends: an iPhone fetches nothing before a video plays, so at the
-// cut it would start streaming 10 MB from the middle of the file (stalls, black frames)
+// cut it would start streaming it then (stalls, black frames)
 void fetch(`${MEDIA}plate.mp4`)
   .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`))))
   .then((b) => {
     if (st.phase !== 'title' && st.phase !== 'play') return; // (too late: it streams)
     plate.src = URL.createObjectURL(b);
-    plate.addEventListener('loadedmetadata', () => (plate.currentTime = SURGE), { once: true });
   })
   .catch(() => {});
 wake.src = `${MEDIA}wake.mp4`;
@@ -1282,6 +1281,20 @@ wake.src = `${MEDIA}wake.mp4`;
 primeVideos(plate, wake);
 chapterCard(loaded, () => void begin(), { canvas });
 requestAnimationFrame(frame);
+
+// ?diag: what the sound and the videos are doing, on the screen (for a phone with no console)
+if (new URLSearchParams(location.search).has('diag')) {
+  const d = document.createElement('pre');
+  d.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99;margin:0;font:10px/1.3 monospace;color:#9f9;background:rgba(0,0,0,.6);pointer-events:none';
+  document.body.appendChild(d);
+  const errs: string[] = [];
+  addEventListener('error', (e) => errs.push(String(e.message)));
+  addEventListener('unhandledrejection', (e) => errs.push(String(e.reason)));
+  const vid = (v: HTMLVideoElement) => `rs${v.readyState} t${v.currentTime.toFixed(1)}${v.paused ? ' paused' : ''}${v.error ? ` ERR${v.error.code}` : ''} ${v.src.slice(0, 5)}`;
+  setInterval(() => {
+    d.textContent = `phase ${st.phase}  sound ${audio.ctx?.state ?? 'none'} ${audio.ctx?.sampleRate ?? ''}\nplate ${vid(plate)}\nwake ${vid(wake)}\n${errs.slice(-3).join('\n')}`;
+  }, 400);
+}
 
 // for QA in the browser pane: the state, and keys that can be held without a keyboard
 Object.assign(window, {

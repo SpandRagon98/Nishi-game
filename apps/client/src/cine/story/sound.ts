@@ -21,6 +21,28 @@ const load = (url: string) =>
     .catch((e) => (console.warn('[nishi] a story sound did not load', url, e), null));
 const EARLY = new Map(Object.values(VOICE).map((url) => [url, load(url)]));
 
+/**
+ * An iPhone treats sound made in code as ringer sound: its silent switch mutes it (video sound plays on).
+ * A media element playing in a tap moves the page to media playback, where the switch does not apply: a
+ * silent clip, looped, from the first tap (as unmute-ios-audio does, for older iPhones without
+ * navigator.audioSession).
+ */
+const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let keepAlive: HTMLAudioElement | null = null;
+function unmuteIOS() {
+  if (!IOS || keepAlive) return;
+  const n = 4410;
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 44100, true);
+  v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  keepAlive = new Audio(URL.createObjectURL(new Blob([v], { type: 'audio/wav' })));
+  keepAlive.loop = true;
+  keepAlive.setAttribute('playsinline', '');
+  void keepAlive.play().catch(() => (keepAlive = null)); // (refused: the next tap tries again)
+}
+
 type BedName = 'engine' | 'road' | 'room' | 'fan' | 'hiss' | 'dusk' | 'wind' | 'drone' | 'fridge';
 interface Bed {
   gain: GainNode;
@@ -59,6 +81,7 @@ class StorySound {
     // the next tap or key starts the sound; on an iPhone, again after it is "interrupted" (a call, another
     // app's sound), which only a tap may undo. (A page's own suspend, the flat under its tape, is left alone.)
     const go = () => {
+      unmuteIOS();
       if (ctx.state !== 'running') void ctx.resume().catch(() => {});
       audio.unlock();
       if (ctx.state === 'running') for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, go, true);
