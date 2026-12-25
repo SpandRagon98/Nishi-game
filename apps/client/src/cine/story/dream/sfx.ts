@@ -238,6 +238,75 @@ class DreamSfx {
     audio.burst(t, 0.6, 0.35, { type: 'highpass', f: 3000 }, d);
   }
 
+  /** noise swept from f0 to f1 over `dur`, in the dream's space as well as close */
+  private sweep(t: number, dur: number, gain: number, f0: number, f1: number, q: number, far = 0.6) {
+    for (const [out, k] of [[audio.buses.effects, 1], [this.space(), far]] as const) {
+      const f = audio.burst(t, dur, gain * k, { type: 'bandpass', f: f0, q }, out);
+      f.frequency.setValueAtTime(f0, t);
+      f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.9);
+    }
+  }
+
+  /** she is smoke: the warmth goes out of the air, it rushes away down the dark, and settles into her again */
+  vanish() {
+    if (!this.ctx) return;
+    const t = this.at();
+    this.sweep(t, 0.9, 0.3, 2600, 420, 0.9);
+    this.sweep(t + 0.5, 1.5, 0.22, 380, 1900, 1.4, 1);
+    this.sweep(t + 1.7, 1.2, 0.09, 3200, 900, 2.5, 1);
+    // a chord with no floor, sinking
+    const ctx = this.ctx;
+    for (const [f, a] of [[311, 0.022], [329.6, 0.02], [466, 0.012]] as const) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 2.6);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(a, t + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.7);
+      o.connect(g).connect(this.space());
+      o.start(t);
+      o.stop(t + 2.8);
+    }
+  }
+
+  /** the air drawn in before the push */
+  gather(secs: number) {
+    if (!this.ctx) return;
+    const t = this.at();
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.02, t);
+    g.gain.exponentialRampToValueAtTime(1, t + secs);
+    g.gain.setValueAtTime(0, t + secs + 0.01);
+    g.connect(audio.buses.effects);
+    const f = audio.burst(t, secs * 3, 0.5, { type: 'bandpass', f: 300, q: 0.8 }, g);
+    f.frequency.setValueAtTime(260, t);
+    f.frequency.exponentialRampToValueAtTime(2400, t + secs);
+  }
+
+  /** the push itself: under hearing, then the wind of being thrown, then ears ringing */
+  blast() {
+    if (!this.ctx) return;
+    const t = this.at();
+    const d = audio.buses.effects;
+    audio.burst(t, 0.7, 1, { type: 'lowpass', f: 150 }, d, true);
+    audio.burst(t, 0.16, 0.5, { type: 'lowpass', f: 1400 }, d);
+    audio.tone(38, 'sine', t, 0.003, 0.8, 1.1, d);
+    audio.tone(61, 'sine', t, 0.003, 0.35, 0.5, d);
+    audio.burst(t, 1.2, 0.5, { type: 'lowpass', f: 320 }, this.space(), true);
+    this.sweep(t + 0.05, 1.05, 0.34, 1700, 300, 0.7, 0.4);
+    audio.tone(3150, 'sine', t + 1.1, 0.5, 0.01, 3.2, d);
+  }
+
+  /** her back and her elbows on the wet rock */
+  land() {
+    if (!this.ctx) return;
+    const t = this.at();
+    audio.burst(t, 0.18, 0.9, { type: 'lowpass', f: 260 }, audio.buses.effects, true);
+    audio.tone(58, 'sine', t, 0.002, 0.4, 0.22, audio.buses.effects);
+    for (const [k, g] of [[0.1, 0.35], [0.21, 0.22], [0.36, 0.1]] as const) audio.burst(t + k, 0.05, g, { type: 'bandpass', f: 900 + k * 2000, q: 1.2 }, this.space());
+  }
+
   /** awake: a sharp breath in through the mouth */
   gasp() {
     if (!this.ctx) return;

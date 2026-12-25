@@ -1,6 +1,6 @@
-import { detectDevice, type DeviceTier } from '../perf/device';
+import { detectDevice, type DeviceGrade, type DeviceTier } from '../perf/device';
 
-export type GraphicsPreset = 'auto' | 'low' | 'medium' | 'high';
+export type GraphicsPreset = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
 export type HorrorIntensity = 'low' | 'normal' | 'high';
 
 export interface Settings {
@@ -101,9 +101,29 @@ export function graphicsProfile(p: GraphicsPreset): GraphicsProfile {
       return { tier, dpr: Math.min(1, dev * 0.5), minDpr: 0.5, shadows: false, lightPool: 2, post: false, ao: false, textureSize: 256, mist: 0.35, dust: 0, shafts: false, propLights: false };
     case 'low':
       return { tier, dpr: Math.min(0.9, dev), minDpr: 0.5, shadows: false, lightPool: 3, post: false, ao: false, textureSize: 256, mist: 0.5, dust: 300, shafts: false, propLights: false };
+    case 'ultra':
+      return { tier, dpr: Math.min(2, dev), minDpr: 0.85, shadows: true, lightPool: 8, post: true, ao: true, textureSize: 1024, mist: 1, dust: 1200, shafts: true, propLights: true };
     case 'high':
       return { tier, dpr: Math.min(1.5, dev), minDpr: 0.75, shadows: true, lightPool: 6, post: true, ao: true, textureSize: 1024, mist: 1, dust: 900, shafts: true, propLights: true };
     default:
       return { tier, dpr: Math.min(1, dev), minDpr: 0.6, shadows: false, lightPool: 4, post: true, ao: false, textureSize: 512, mist: 0.75, dust: 500, shafts: true, propLights: true };
   }
+}
+
+/** the same choice for the story pages (the dream, the flat, the drive), which draw with plain three.js */
+export interface StoryQuality {
+  grade: DeviceGrade;
+  /** chosen for the player, not by them: the page may step the resolution down to keep the frame rate */
+  auto: boolean;
+  /** render resolution, in canvas pixels per CSS pixel */
+  dpr: number;
+}
+
+export function storyQuality(): StoryQuality {
+  const g = loadSettings().graphics;
+  const grade = g === 'auto' ? detectDevice().grade : g;
+  const dev = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const phone = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  const cap = (phone ? { low: 1, medium: 1.25, high: 1.6, ultra: 2 } : { low: 0.8, medium: 1.25, high: 1.5, ultra: 2 })[grade];
+  return { grade, auto: g === 'auto', dpr: Math.min(dev, cap) };
 }

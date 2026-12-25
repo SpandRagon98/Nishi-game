@@ -211,7 +211,7 @@ export function Unlocks() {
 
 export function SettingsPanel() {
   const s = useApp((st) => st.settings);
-  const autoTier = detectDevice().tier;
+  const autoTier = detectDevice().grade;
   const set = useApp((st) => st.setSettings);
   const profile = useApp((st) => st.profile);
   const updateProfile = useApp((st) => st.updateProfile);
@@ -231,14 +231,14 @@ export function SettingsPanel() {
       </section>
       <section className="panel">
         <h3>Graphics</h3>
-        <Segmented label="Preset" value={s.graphics} options={[{ v: 'auto', l: `Auto (${autoTier})` }, { v: 'low', l: 'Low' }, { v: 'medium', l: 'Medium' }, { v: 'high', l: 'High' }]} onChange={(v) => set({ graphics: v })} />
+        <Segmented label="Preset" value={s.graphics} options={[{ v: 'auto', l: `Auto (${autoTier})` }, { v: 'low', l: 'Low' }, { v: 'medium', l: 'Medium' }, { v: 'high', l: 'High' }, { v: 'ultra', l: 'Ultra' }]} onChange={(v) => set({ graphics: v })} />
         <Slider label="Brightness" value={s.brightness} min={0.6} max={1.8} onChange={(v) => set({ brightness: v })} format={(v) => v.toFixed(2)} />
         <Slider label="Field of view" value={s.fov} min={60} max={95} step={1} onChange={(v) => set({ fov: v })} format={(v) => `${v}°`} />
         {matchMedia('(pointer: coarse)').matches && (
           <Segmented label="Screen (phones)" value={screen} options={[{ v: 'fit', l: 'Fit to screen' }, { v: 'full', l: 'Full screen' }]} onChange={(v) => (applyScreen(v), setScreen(v))} />
         )}
         <Toggle label="Show frame rate" hint="FPS, render scale and draw calls in the corner" value={s.showFps} onChange={(v) => set({ showFps: v })} />
-        <p className="muted small">Auto picks a profile for this device; in play, render resolution then adapts to hold 45–60 fps. High adds flashlight shadows and ambient occlusion. Texture quality changes apply on the next load.</p>
+        <p className="muted small">Auto picks a level for this device, then adapts the resolution to keep the game smooth. High adds shadows and sharper reflections on wet roads; Ultra draws them at full sharpness. Changes to the story apply when the next chapter loads.</p>
       </section>
       <section className="panel">
         <h3>Accessibility</h3>

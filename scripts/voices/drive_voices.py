@@ -38,6 +38,14 @@ S.LINES = [
     ("dv_a_easy", "aditi", "bn", "আস্তে, কবীর!", 1.0, "car"),
     ("dv_k_roads", "kabir", "bn", "এই রাস্তা কোনোদিন সারাবে না।", 0.9, "car"),
     ("dv_a_wrong", "aditi", "bn", "ভুল রাস্তা, কবীর। ঘুরিয়ে নে।", 0.92, "car"),
+    # the long way round (the Maidan, Esplanade), and more of her
+    ("dv_a_maidan", "aditi", "bn", "সোজা চল। তারপর বাঁদিকে, ময়দানের ভেতর দিয়ে ঘুরে যাব।", 0.9, "car"),
+    ("dv_k_dark", "kabir", "bn", "ময়দানে আজ একটাও আলো নেই কেন?", 0.86, "car"),
+    ("dv_a_cold", "aditi", "bn", "গাড়ির ভেতরটা হঠাৎ এত ঠান্ডা হয়ে গেল কেন?", 0.84, "car"),
+    ("dv_k_again", "kabir", "bn", "আবার ও... সেই একই মহিলা।", 0.82, "car"),
+    ("dv_k_stare", "kabir", "bn", "ও সোজা আমার দিকে তাকিয়ে ছিল।", 0.8, "car"),
+    ("dv_a_bend", "aditi", "bn", "আস্তে... সামনে বাঁক আছে।", 0.88, "car"),
+    ("dv_a_espl", "aditi", "bn", "এসপ্ল্যানেড। এবার ডানদিকে।", 0.9, "car"),
 ]
 S.REPORT = Path(__file__).resolve().parent / "drive_report.json"
 

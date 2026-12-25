@@ -6,11 +6,13 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { audio, FORCE_MUTE } from '../../audio/engine';
+import { storyQuality } from '../../state/settings';
 import { AXIS, Rig } from '../notalone/avatar';
 import { Hands, faceRig, followLegs, loadPerson, type Kind } from '../notalone/cast';
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
+import { go, load } from '../handoff';
 import { primeVideos, playVideo } from '../playvid';
 import { IOS, TOUCH, touchpad } from '../touchpad';
 
@@ -51,16 +53,23 @@ const D_SLIP = 1.9;
 const D_REACH = 3.3;
 /** she slips away this many times; the next time the child nearly reaches her, the cutscene */
 const SLIPS = 3;
-/** each slip throws the child down, harder each time: how low the lens goes, how long she is down, how dark it gets */
-const FALLS = [
-  { drop: 0, dur: 0, dim: 0, hands: 0 },
-  // a stumble: to one knee, a hand out, up again
-  { drop: 0.42, dur: 1.9, dim: 0, hands: 0.55 },
-  // a fall: flat on her hands on the wet rock
-  { drop: 0.68, dur: 2.7, dim: 0.25, hands: 1 },
-  // the hard fall: down a long beat, the light going, watching her mother walk away into it
-  { drop: 0.74, dur: 3.9, dim: 0.62, hands: 1 },
-];
+
+/**
+ * What happens each time she is almost caught: never the same thing twice.
+ * 1 `fall`: the child goes down on the wet rock while her mother walks on.
+ * 2 `smoke`: her hands go through her; she is smoke, and the smoke is her mother again, far ahead.
+ * 3 `push`: she stops; the air itself throws the child back down the dark.
+ */
+type Slip = 'fall' | 'smoke' | 'push';
+const SLIP: Slip[] = ['fall', 'smoke', 'push'];
+const SLIP_DUR: Record<Slip, number> = { fall: 2.8, smoke: 3.1, push: 4.4 };
+/** smoke: when she is all gone (and is moved), and when she starts to come together again */
+const GONE_AT = 1.25;
+const BACK_AT = 1.75;
+/** the push: when it hits, how long she is in the air, how far it throws her */
+const HIT_AT = 0.62;
+const FLY = 1.05;
+const THROW = 15;
 /** how far the path may be left either side of its middle */
 const HALF_PATH = 2.5;
 
@@ -85,7 +94,7 @@ const now = () => performance.now() / 1000;
 /* ───────────────────────────── the renderer ───────────────────────────── */
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1 : 1.25));
+renderer.setPixelRatio(storyQuality().dpr);
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 0.72;
 const scene = new THREE.Scene();
@@ -144,6 +153,8 @@ const U = {
   uGlowK: { value: 1 },
   uMa: { value: new THREE.Vector3() },
   uMistT: { value: 0 },
+  /** her mother coming apart into smoke: 0 whole … 1 gone */
+  uGone: { value: 0 },
 };
 
 /** a standard material (the people, the rocks) taking the same air and mist as the tunnel */
@@ -520,10 +531,100 @@ const loaded = Promise.all([loadPerson('ma'), loadPerson('child')]).then(([m, c]
   });
   ma.body.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh) m.material = misty((m.material as THREE.Material).clone());
+    if (m.isMesh) m.material = misty((m.material as THREE.Material).clone(), dissolve, 'misty-ma');
   });
   legs.ankle = ma.rig.restAt('LeftFoot').y * MA_SCALE;
 });
+
+/** eaten away in drifting patches, the torn edges lit; what is left of the cloth and hair pulled out into the air */
+function dissolve(sh: THREE.WebGLProgramParametersWithUniforms) {
+  sh.uniforms.uGone = U.uGone;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nuniform float uGone;\nuniform float uMistT;')
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      if (uGone > 0.0) {
+        float w = sin(position.y * 9.0 + uMistT * 3.0) * sin(position.x * 13.0 - uMistT * 2.0 + position.z * 7.0);
+        transformed += (normal * (0.05 + 0.1 * w) + vec3(0.05 * w, 0.12, 0.0)) * uGone * uGone;
+      }`,
+    );
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGone;').replace(
+    'gl_FragColor.rgb = air(gl_FragColor.rgb, vMistW);',
+    `gl_FragColor.rgb = air(gl_FragColor.rgb, vMistW);
+    if (uGone > 0.001) {
+      vec3 q = vMistW * vec3(5.0, 3.2, 5.0) + vec3(0.0, -uMistT * 0.9, uMistT * 0.3);
+      float n = mn(q) * 0.6 + mn(q * 3.3) * 0.28 + mn(q * 9.0) * 0.12;
+      float cut = mix(0.08, 0.95, uGone);
+      if (n < cut) discard;
+      gl_FragColor.rgb += vec3(0.3, 0.42, 0.48) * (1.0 - smoothstep(0.0, 0.13, n - cut)) * smoothstep(0.0, 0.2, uGone);
+    }`,
+  );
+}
+
+/* ── the smoke she turns into: it billows off her, runs down the tunnel, and is her again ── */
+const smoke = (() => {
+  const n = 300;
+  const seeds = new Float32Array(n * 4);
+  const body = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 4; k++) seeds[i * 4 + k] = Math.random();
+    // where on her it starts: a figure's outline (the head, the shoulders, the saree's fall)
+    const y = Math.random() * 1.58;
+    const w = y > 1.36 ? 0.1 : y > 1.1 ? 0.2 : 0.17 + 0.1 * (1 - y / 1.1);
+    const a = Math.random() * 6.283;
+    const r = Math.sqrt(Math.random());
+    body.set([Math.cos(a) * r * w, y, Math.sin(a) * r * w * 0.7], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(body, 3));
+  g.setAttribute('aS', new THREE.BufferAttribute(seeds, 4));
+  const m = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uT: { value: -1 }, uH: { value: 720 }, uFrom: { value: new THREE.Vector3() }, uTo: { value: new THREE.Vector3() }, uTime: U.uTime },
+    vertexShader: /* glsl */ `
+      attribute vec4 aS;
+      uniform float uT, uH, uTime;
+      uniform vec3 uFrom, uTo;
+      varying float vA, vS, vR;
+      void main() {
+        // off her from the outside in; then away down the dark in a stream, turning; then to her again
+        float t0 = 0.12 + aS.x * 0.75;
+        float out_ = clamp((uT - t0) / 1.1, 0.0, 1.0);
+        float go = smoothstep(0.0, 1.0, clamp((uT - 0.75 - aS.y * 0.55) / 1.15, 0.0, 1.0));
+        vec3 away = normalize(vec3(position.x * 4.0 + aS.z - 0.5, 0.35 + aS.w * 0.5, position.z * 2.0 - 0.3));
+        vec3 p = mix(uFrom, uTo, go) + position;
+        float loose = sin(3.1416 * go) + (1.0 - go) * out_;
+        float th = go * 9.0 + aS.x * 6.283 + uTime * 0.6;
+        p += away * loose * (0.35 + 0.5 * aS.w) + vec3(cos(th), sin(th) * 0.7, 0.0) * sin(3.1416 * go) * (0.35 + 0.7 * aS.z);
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        vA = smoothstep(t0, t0 + 0.3, uT) * (1.0 - smoothstep(0.86, 1.0, go)) * smoothstep(0.25, 1.1, -mv.z);
+        vS = aS.w;
+        vR = aS.x * 6.283 + uT * (aS.y - 0.5) * 1.5;
+        gl_PointSize = uH * (0.24 + 0.5 * out_ * (0.5 + aS.z)) * (1.0 - 0.45 * go) / max(-mv.z, 0.35);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vA, vS, vR;
+      uniform float uTime;
+      ${NOISE}
+      void main() {
+        vec2 q = gl_PointCoord - 0.5;
+        float r = length(q) * 2.0;
+        q = mat2(cos(vR), -sin(vR), sin(vR), cos(vR)) * q;
+        float n = vn(vec3(q * 5.0, vS * 40.0 + uTime * 0.25)) * 0.65 + vn(vec3(q * 11.0, vS * 90.0)) * 0.35;
+        float a = smoothstep(1.0, 0.15, r + (n - 0.5) * 0.9) * vA * 0.2;
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(mix(vec3(0.05, 0.075, 0.09), vec3(0.34, 0.45, 0.5), n * (0.35 + 0.65 * vS)), a);
+      }`,
+  });
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false;
+  p.visible = false;
+  scene.add(p);
+  return { p, u: m.uniforms };
+})();
 
 /**
  * the child's skin, seen this close: her own skin (cast.ts/surface.ts: pores, sheen) on a copy, with what a
@@ -561,7 +662,7 @@ function handSkin(src: THREE.MeshPhysicalMaterial) {
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.8, 0.85);
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.7, 0.95);
 composer.addPass(bloom);
 const film = new ShaderPass({
   uniforms: {
@@ -577,12 +678,13 @@ const film = new ShaderPass({
     uTend: { value: 1 },
     uBlur: { value: 0 },
     uBlurV: { value: new THREE.Vector2() },
+    uShock: { value: 0 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform vec2 uC;
-    uniform float uFacing, uTime, uFlow, uAspect, uWhite, uFade, uSeed, uTend, uBlur;
+    uniform float uFacing, uTime, uFlow, uAspect, uWhite, uFade, uSeed, uTend, uBlur, uShock;
     uniform vec2 uBlurV;
     varying vec2 vUv;
     ${NOISE}
@@ -590,16 +692,21 @@ const film = new ShaderPass({
     void main() {
       // motion blur: out from where she runs to, and across with the lens's turn; the child's own hands
       // (warm, in front of everything, moving with her) stay sharp
-      vec3 c0 = texture2D(tDiffuse, vUv).rgb;
+      // the push: a ring of bent air going out from her
+      vec2 sd = (vUv - uC) * vec2(uAspect, 1.0);
+      float sr = length(sd);
+      float ring = uShock > 0.0 ? exp(-pow((sr - uShock * 1.5) / 0.13, 2.0)) * (1.0 - uShock) : 0.0;
+      vec2 sv = vUv - sd / max(sr, 1e-3) / vec2(uAspect, 1.0) * ring * 0.09;
+      vec3 c0 = texture2D(tDiffuse, sv).rgb;
       float keep = smoothstep(0.012, 0.05, c0.r - c0.b);
       vec2 mb = ((vUv - uC) * uBlur + uBlurV) * (1.0 - keep);
       vec3 col = vec3(0.0);
-      for (int i = 0; i < 9; i++) col += texture2D(tDiffuse, vUv - mb * (float(i) / 8.0 - 0.5)).rgb;
+      for (int i = 0; i < 9; i++) col += texture2D(tDiffuse, sv - mb * (float(i) / 8.0 - 0.5)).rgb;
       col /= 9.0;
       // the lens: a faint colour fringe toward the corners
       vec2 ca = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * 0.012;
-      col.r = mix(col.r, texture2D(tDiffuse, vUv + ca - mb * 0.2).r, 0.7);
-      col.b = mix(col.b, texture2D(tDiffuse, vUv - ca + mb * 0.2).b, 0.7);
+      col.r = mix(col.r, texture2D(tDiffuse, sv + ca - mb * 0.2).r, 0.7);
+      col.b = mix(col.b, texture2D(tDiffuse, sv - ca + mb * 0.2).b, 0.7);
       vec2 d = (vUv - uC) * vec2(uAspect, 1.0);
       float r = length(d);
       // shafts: the bright air pulled out from the light
@@ -632,6 +739,7 @@ const film = new ShaderPass({
       // (behind her and the child's hands: never over a dark silhouette)
       wisp *= smoothstep(0.035, 0.14, lum(col));
       col += vec3(0.62, 0.76, 0.8) * wisp * 0.32 * uFacing * uTend;
+      col += vec3(0.5, 0.62, 0.68) * ring * 0.35;
       // the surge
       col = mix(col, vec3(1.7, 1.85, 1.9), clamp(uWhite * (1.35 - r * 0.55), 0.0, 1.0));
       // the film: grain in the mids, the lens falling off, black
@@ -753,8 +861,10 @@ const st = {
   slipFrom: 0,
   slipTo: 0,
   slipEnd: 0,
-  fallAt: -1,
-  fallLv: 0,
+  kind: 'fall' as Slip,
+  slipPl: 0,
+  slipLat: 0,
+  ghostT: 0,
   surgeAt: 0,
   white: 0,
   fov: 0,
@@ -774,67 +884,100 @@ const mo = { z: D0, speed: MA_WALK[0], phase: 0 };
 
 const dist = () => Math.hypot(cx(mo.z) - pl.x, mo.z - pl.z);
 
-/** almost at her: the light surges, and she is far again (or, the last time, it takes everything) */
+/** almost at her: she falls, or her mother is smoke, or she is thrown back (or, the last time, the light takes everything) */
 function slip() {
   if (st.slipAt >= 0 || st.phase !== 'play') return;
   const t = now();
   if (st.slips >= SLIPS) return surge();
   st.slipAt = t;
+  st.kind = SLIP[st.slips];
   st.slips++;
   st.slipFrom = mo.z;
-  st.slipTo = pl.z + D0 + 2 + st.slips * 2 + Math.random() * 2;
-  const k = st.slips;
-  // the dream throws the child down
-  st.fallAt = t;
-  st.fallLv = k;
-  pl.vx *= 0.3;
-  pl.vz *= 0.3;
-  sound.low(1.6, 0.35 + 0.1 * k);
-  setTimeout(() => {
+  st.slipPl = pl.z;
+  st.slipLat = pl.x - cx(pl.z);
+  const n = st.slips;
+  /** at u seconds in, if the chase is still on */
+  const at = (u: number, run: () => void) => setTimeout(() => st.phase === 'play' && st.slips === n && run(), u * 1000);
+  const child = (id: string, said: string, en: string, secs = 2.6) => (sound.voice(id), say({ who: 'CHILD', said, en }, secs));
+  const calls = (i: number, gain: number) => (whisper(i, gain), say({ who: 'MA · A WHISPER', en: 'Aditi...' }, 1.6));
+  if (st.kind === 'fall') {
+    st.slipTo = pl.z + D0 + 4 + Math.random() * 2;
+    pl.vx *= 0.3;
+    pl.vz *= 0.3;
+    sound.low(1.6, 0.45);
     // the knees, the hands on the rock, the breath knocked out of her
-    if (st.phase !== 'play') return;
-    sfx.foot(1, -0.2);
-    setTimeout(() => sfx.foot(k > 1 ? 1 : 0.6, 0.2), 90);
-    sfx.gasp();
-  }, 340);
-  // her mother calls her twice (the third time is in the cutscene); the child answers
-  if (k <= 2)
-    setTimeout(() => {
-      if (st.phase !== 'play') return;
-      whisper(k, k === 1 ? 0.42 : 0.5);
-      say({ who: 'MA · A WHISPER', en: 'Aditi...' }, 1.6);
-    }, 600);
-  const line = ['d_c_darao', 'd_c_maamaa', 'd_c_darao'][k - 1];
-  const text: Record<string, Sub> = {
-    d_c_darao: { who: 'CHILD', said: 'Maa... darao!', en: 'Ma... wait!' },
-    d_c_maamaa: { who: 'CHILD', said: 'Maa! Maa!', en: 'Ma! Ma!' },
-  };
-  setTimeout(() => {
-    if (st.phase !== 'play') return;
-    sound.voice(line);
-    say(text[line], 2.6);
-  }, [0, 1150, 1700, 2500][k]);
+    at(0.34, () => (sfx.foot(1, -0.2), sfx.gasp()));
+    at(0.43, () => sfx.foot(1, 0.2));
+    at(0.7, () => calls(1, 0.42));
+    at(1.75, () => child('d_c_darao', 'Maa... darao!', 'Ma... wait!'));
+  } else if (st.kind === 'smoke') {
+    // (the hands close on nothing: she keeps going, through her)
+    st.slipTo = pl.z + D0 + 7;
+    pl.vx *= 0.5;
+    pl.vz *= 0.7;
+    sfx.vanish();
+    at(1.05, () => child('d_c_kothay', 'Maa? Kothay gele?', 'Ma? Where did you go?'));
+    at(BACK_AT + 0.35, () => calls(2, 0.55));
+    at(SLIP_DUR.smoke + 0.4, () => child('d_c_maamaa', 'Maa! Maa!', 'Ma! Ma!', 2));
+  } else {
+    st.slipTo = mo.z;
+    sfx.gather(HIT_AT);
+    sound.voice('d_m_kachhe', { gain: 1.05 });
+    say({ who: 'MA', said: 'Amar kachhe aashis na, Aditi.', en: 'Don’t come near me, Aditi.' }, 2.4);
+    at(HIT_AT, () => sfx.blast());
+    at(HIT_AT + FLY, () => (sfx.land(), sfx.gasp()));
+    at(HIT_AT + FLY + 1.1, () => child('d_c_dure', 'Maa... amake dure shoriye dio na!', 'Ma... don’t push me away!', 3));
+  }
 }
 
-/** where the child is in her fall now: how far down, whether she can move, her eyes lifting to her mother */
-function fallNow(t: number) {
-  const F = FALLS[st.fallLv];
-  const u = t - st.fallAt;
-  if (st.fallAt < 0 || u > F.dur) {
-    st.fallAt = -1;
-    return { down: 0, drop: 0, lock: false, look: 0, shake: 0, dim: 0, hands: 0, rising: false };
+const STILL = { down: 0, drop: 0, lift: 0, pitch: 0, roll: 0, lunge: 0, lock: false, shake: 0, dim: 0, hands: 0, blur: 0, shock: 0, rising: false };
+/** what the dream is doing to the child now: how far down she is, where her eyes go, whether she can move */
+function fallNow(t: number): typeof STILL {
+  const u = t - st.slipAt;
+  const D = SLIP_DUR[st.kind];
+  if (st.slipAt < 0 || u > D) return STILL;
+  const back = (from: number, to: number) => 1 - smooth(ramp(u, D - from, D - to));
+  if (st.kind === 'fall') {
+    const down = smooth(ramp(u, 0.06, 0.38)) * back(0.95, 0.1);
+    return {
+      ...STILL,
+      down,
+      drop: 0.7 * down,
+      lunge: 0.14 * down,
+      lock: u < D - 0.5,
+      // (on the ground, her eyes come up to her mother walking away)
+      pitch: -0.95 * down + 0.62 * smooth(ramp(u, 0.75, 1.4)) * down,
+      roll: 0.09 * down,
+      shake: u > 0.34 ? Math.exp(-(u - 0.34) * 7) : 0,
+      dim: 0.3 * smooth(ramp(u, 0.3, 1.0)) * back(1.3, 0),
+      hands: smooth(ramp(u, 0.12, 0.36)) * back(1.05, 0.45),
+      rising: u > D - 1.1,
+    };
   }
-  const down = smooth(ramp(u, 0.06, 0.38)) * (1 - smooth(ramp(u, F.dur - 0.95, F.dur - 0.1)));
+  if (st.kind === 'smoke') {
+    // off balance, through the place where she was; then looking for her
+    const trip = smooth(ramp(u, 0.1, 0.5)) * (1 - smooth(ramp(u, 0.7, 1.5)));
+    return { ...STILL, drop: 0.16 * trip, lunge: 0.1 * trip, pitch: -0.16 * trip, roll: 0.05 * trip, lock: u > 0.5 && u < BACK_AT, dim: 0.35 * smooth(ramp(u, 0.3, 1.1)) * (1 - smooth(ramp(u, BACK_AT, D))), rising: u > BACK_AT + 0.3 };
+  }
+  // the push: off her feet, on her back on the rock, and up again
+  const land = HIT_AT + FLY;
+  const fly = ramp(u, HIT_AT, land);
+  const down = smooth(ramp(u, HIT_AT + 0.1, land)) * back(1.35, 0.15);
   return {
+    ...STILL,
     down,
-    drop: F.drop * down,
-    lock: u < F.dur - 0.5,
-    // (on the ground, her eyes come up to her mother walking away)
-    look: smooth(ramp(u, 0.75, 1.4)) * down,
-    shake: u > 0.34 ? Math.exp(-(u - 0.34) * 7) : 0,
-    dim: F.dim * smooth(ramp(u, 0.3, 1.0)) * (1 - smooth(ramp(u, F.dur - 1.3, F.dur))),
-    hands: F.hands * smooth(ramp(u, 0.12, 0.36)) * (1 - smooth(ramp(u, F.dur - 1.05, F.dur - 0.45))),
-    rising: u > F.dur - 1.1,
+    drop: 0.76 * down,
+    lift: 0.75 * Math.sin(Math.PI * fly) * (1 - 0.4 * fly),
+    lunge: -0.12 * down,
+    // (thrown, she sees the roof go over; on her back, her chin comes down to find her mother)
+    pitch: 0.55 * smooth(ramp(u, HIT_AT, HIT_AT + 0.45)) * (1 - 0.8 * smooth(ramp(u, land + 0.3, land + 1.2))) * back(1.6, 0.4),
+    roll: 0.2 * Math.sin(Math.PI * fly) - 0.13 * down,
+    lock: u > 0.12 && u < D - 0.6,
+    shake: (u > HIT_AT ? 1.1 * Math.exp(-(u - HIT_AT) * 5) : 0) + (u > land ? 1.5 * Math.exp(-(u - land) * 6) : 0),
+    dim: 0.55 * smooth(ramp(u, land, land + 0.5)) * back(1.6, 0),
+    blur: u > HIT_AT && u < land ? 1 - fly * 0.7 : 0,
+    shock: ramp(u, HIT_AT - 0.05, HIT_AT + 0.6) % 1,
+    rising: u > D - 1.4,
   };
 }
 
@@ -845,8 +988,12 @@ function objective(t: number, d: number, f: ReturnType<typeof fallNow>) {
   const fin = st.slips >= SLIPS;
   const text =
     st.phase !== 'play' ? ''
-    : f.down > 0 && !f.rising ? 'She slipped away'
-    : f.rising ? 'Get up — run after her'
+    : st.slipAt >= 0 ? (
+        st.kind === 'fall' ? (f.rising ? 'Get up — run after her' : 'You fell')
+        : st.kind === 'smoke' ? (f.rising ? 'There — run after her' : 'Only smoke')
+        : f.rising ? 'Get up — run to her again'
+        : t - st.slipAt > HIT_AT ? 'She threw you back' : 'She has stopped'
+      )
     : st.slipEnd > 0 && t - st.slipEnd < 3 ? (fin ? 'Run — this time, don’t let her go' : 'Run after her before the light takes her')
     : d > 20 ? 'She is getting away — run'
     : d <= D_REACH ? `Catch her — ${TOUCH ? 'tap' : 'press E'} to reach for her`
@@ -899,12 +1046,14 @@ function smash() {
   for (const b of ['void', 'ghost', 'score'] as const) sfx.bed(b, 0);
   sound.bed('drone', 0);
   subs.classList.remove('on');
+  // the flat gets ready behind the waking video (once that is running)
+  setTimeout(() => load('night-flat', () => (composer.dispose(), renderer.dispose(), renderer.forceContextLoss())), 900);
 }
-// the story goes on: the doorbell has rung, and the next scene is the flat (its title card is the click
-// the browser needs before sound and mouse-look); ?mute and the like carry over
+// the story goes on: the doorbell has rung, and the next scene is the flat
 const toFlat = () => {
+  if (st.phase === 'end') return;
   st.phase = 'end';
-  location.href = `../night-flat/${location.search}`;
+  go('night-flat');
 };
 wake.addEventListener('ended', toFlat);
 wake.addEventListener('error', toFlat); // (a video that cannot load: straight on, never stuck)
@@ -1080,14 +1229,23 @@ function frame() {
     pl.z += pl.vz * dt;
     pl.x = THREE.MathUtils.clamp(pl.x + pl.vx * dt, cx(pl.z) - HALF_PATH, cx(pl.z) + HALF_PATH);
     pushOutOfRocks();
-    // she is never passed: the child stops at her back
-    if (pl.z > mo.z - 0.7) pl.z = mo.z - 0.7;
-    const moved = Math.hypot(pl.x - ox, pl.z - oz);
+    const u = st.slipAt >= 0 ? t - st.slipAt : -1;
+    // she is never passed: the child stops at her back (but goes through the smoke)
+    if (!(u >= 0 && st.kind === 'smoke') && pl.z > mo.z - 0.7) pl.z = mo.z - 0.7;
+    // thrown back down the tunnel
+    if (u >= HIT_AT && st.kind === 'push' && u < HIT_AT + FLY + 0.25) {
+      const k = Math.min(1, (u - HIT_AT) / FLY);
+      pl.z = st.slipPl - THROW * (1 - (1 - k) ** 2.2);
+      pl.x = cx(pl.z) + st.slipLat * (1 - k);
+      pl.vx = pl.vz = 0;
+    }
+    const thrown = fall.blur > 0;
+    const moved = thrown ? 0 : Math.hypot(pl.x - ox, pl.z - oz);
     pl.speed = moved / Math.max(dt, 1e-4);
     pl.phase += moved * ((Math.PI * 2) / 1.5);
     st.flow += moved * 0.12 + dt * 0.05;
     // with no one steering, the child's eyes go back to her mother (W alone follows her down the path)
-    if (t - lookT > 1.2 && fwd > 0 && !fall.down) {
+    if ((t - lookT > 1.2 && fwd > 0 && !fall.down) || (st.slipAt >= 0 && st.kind !== 'fall')) {
       const want = Math.atan2(cx(mo.z) - pl.x, mo.z - pl.z);
       let dy = want - pl.yaw;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -1109,14 +1267,43 @@ function frame() {
 
   // ── her mother walks on; slips away; waits for the child if she falls far behind ──
   const oz = mo.z;
+  let gone = 0;
+  let hover = 0;
   if (st.slipAt >= 0) {
-    const k = ramp(t, st.slipAt + 0.1, st.slipAt + 1.25);
-    mo.z = st.slipFrom + (st.slipTo - st.slipFrom) * smooth(k);
-    if (t > st.slipAt + FALLS[st.fallLv || 1].dur) (st.slipAt = -1, (st.slipEnd = t));
+    const u = t - st.slipAt;
+    if (st.kind === 'fall') mo.z = st.slipFrom + (st.slipTo - st.slipFrom) * smooth(ramp(u, 0.1, 2.2));
+    if (st.kind === 'smoke') {
+      gone = u < GONE_AT ? smooth(ramp(u, 0.02, GONE_AT)) : 1 - smooth(ramp(u, BACK_AT, SLIP_DUR.smoke - 0.15));
+      mo.z = u < GONE_AT ? st.slipFrom : st.slipTo;
+      hover = u < GONE_AT ? 0 : 0.3 * (1 - smooth(ramp(u, BACK_AT, SLIP_DUR.smoke)));
+    }
+    if (u > SLIP_DUR[st.kind]) (st.slipAt = -1, (st.slipEnd = t), (st.ghostT = t + 1.6));
   } else if (playing || surging) {
     const base = MA_WALK[Math.min(st.slips, MA_WALK.length - 1)];
     mo.speed = d > 24 ? 0.5 : surging ? base * (1 - ramp(t, st.surgeAt, st.surgeAt + 0.8)) : base;
     mo.z += mo.speed * dt;
+  }
+  // after the smoke she goes as a ghost goes: no steps, and now and then she is gone and a little further on
+  const ghostly = st.slips === 2 && st.kind === 'smoke' && playing;
+  if (ghostly && st.slipAt < 0) {
+    hover = 0.07 + 0.03 * Math.sin(t * 1.7);
+    const u = t - st.ghostT;
+    if (u > 0) {
+      gone = 0.8 * Math.sin(Math.PI * Math.min(1, u / 0.5));
+      if (u - dt <= 0.25 && u > 0.25 && d > 4.5) mo.z += 1.4;
+      if (u > 0.5) st.ghostT = t + 1.4 + Math.random() * 1.8;
+    }
+  }
+  U.uGone.value = gone;
+  {
+    const u = st.kind === 'smoke' && st.slipAt >= 0 ? t - st.slipAt : -1;
+    smoke.p.visible = u >= 0;
+    if (u >= 0) {
+      smoke.u.uT.value = u;
+      smoke.u.uH.value = renderer.domElement.height;
+      smoke.u.uFrom.value.set(cx(st.slipFrom), 0, st.slipFrom);
+      smoke.u.uTo.value.set(cx(st.slipTo), 0.15, st.slipTo);
+    }
   }
   d = dist();
   const near = playing && st.slipAt < 0;
@@ -1124,7 +1311,7 @@ function frame() {
     if (d <= D_SLIP) slip();
     else if (d <= D_REACH && reachAsked) slip();
     // the last run: the child begs her
-    if (st.slips >= SLIPS && d < 7 && !st.finalLine) {
+    if (st.slips >= SLIPS && st.slipAt < 0 && d < 7 && !st.finalLine) {
       st.finalLine = true;
       sound.voice('d_c_chhere');
       say({ who: 'CHILD', said: 'Maa... amake chhere jeyo na!', en: 'Ma... don’t leave me!' }, 3.4);
@@ -1137,12 +1324,13 @@ function frame() {
   if (st.phase === 'play' && t - st.start > 9) hint.classList.remove('on');
 
   // ── the light and the surge ──
-  const slipK = st.slipAt >= 0 ? t - st.slipAt : 99;
+  const slipK = st.slipAt >= 0 ? t - st.slipAt - (st.kind === 'push' ? HIT_AT - 0.1 : 0) : 99;
   // (a flare as she goes, short: the fall is what the child feels)
-  const slipWhite = slipK < 1.0 ? (slipK < 0.22 ? smooth(slipK / 0.22) : 1 - smooth((slipK - 0.22) / 0.78)) * 0.5 : 0;
+  const [flash, fade] = st.kind === 'push' ? [0.24, 0.3] : [0.5, 0.78];
+  const slipWhite = st.kind !== 'smoke' && slipK > 0 && slipK < 0.12 + fade ? (slipK < 0.12 ? smooth(slipK / 0.12) : 1 - smooth((slipK - 0.12) / fade)) * flash : 0;
   const surgeWhite = surging ? smooth(ramp(t, st.surgeAt, st.surgeAt + 1.3)) : 0;
   st.white = Math.max(slipWhite, surgeWhite);
-  st.fov = Math.max(slipWhite * 16, surgeWhite * 18);
+  st.fov = Math.max(slipWhite * 16, fall.blur * 22, surgeWhite * 18);
   if (surging && t > st.surgeAt + 1.35) startCut();
 
   // ── the beds: the dark, a drone that rises as she nears ──
@@ -1161,13 +1349,12 @@ function frame() {
   const fx = (Math.sin(t * 43) + Math.sin(t * 71) * 0.5) * shake;
   const fy = (Math.sin(t * 37 + 1) + Math.sin(t * 89) * 0.5) * shake;
   if (kid) {
-    kid.body.position.set(pl.x, Math.abs(bob) - fall.drop, pl.z);
+    kid.body.position.set(pl.x, Math.abs(bob) - fall.drop + fall.lift, pl.z);
     kid.body.rotation.y = pl.yaw;
     kid.body.updateMatrixWorld(true);
-    camera.position.copy(kid.body.localToWorld(tv.copy(eye).add(tv2.set(fx, fy, 0.14 * fall.down))));
-  } else camera.position.set(pl.x, 1.08 + bob - fall.drop, pl.z);
-  const fallPitch = -0.95 * fall.down + 0.62 * fall.look;
-  camera.rotation.set(pl.pitch + bob * 0.25 + fallPitch + fy * 0.6, pl.yaw + Math.PI, Math.sin(pl.phase) * 0.01 * pl.bobK + 0.09 * fall.down + fx * 0.8);
+    camera.position.copy(kid.body.localToWorld(tv.copy(eye).add(tv2.set(fx, fy, fall.lunge))));
+  } else camera.position.set(pl.x, 1.08 + bob - fall.drop + fall.lift, pl.z);
+  camera.rotation.set(pl.pitch + bob * 0.25 + fall.pitch + fy * 0.6, pl.yaw + Math.PI, Math.sin(pl.phase) * 0.01 * pl.bobK + fall.roll + fx * 0.8);
   // motion blur: forward speed streaks out from where she runs to; the lens turning smears across
   const yawR = (pl.yaw - cam.yaw) / Math.max(dt, 1e-3);
   const pitchR = (camera.rotation.x - cam.pitch) / Math.max(dt, 1e-3);
@@ -1175,7 +1362,8 @@ function frame() {
   cam.pitch = camera.rotation.x;
   cam.vy += (yawR - cam.vy) * (1 - Math.exp(-dt * 12));
   cam.vp += (pitchR - cam.vp) * (1 - Math.exp(-dt * 12));
-  film.uniforms.uBlur.value = 0.05 * pl.bobK + 0.04 * fall.shake;
+  film.uniforms.uBlur.value = 0.05 * pl.bobK + 0.04 * Math.min(1, fall.shake) + 0.2 * fall.blur;
+  film.uniforms.uShock.value = fall.shock;
   // (a film shutter: 1/48 s of the turn, as a share of the frame)
   film.uniforms.uBlurV.value.set(THREE.MathUtils.clamp(cam.vy / 48 / 1.6, -0.05, 0.05), THREE.MathUtils.clamp(cam.vp / 48 / 1.08, -0.05, 0.05));
   // the light goes dim while she is down (the hard fall)
@@ -1186,14 +1374,19 @@ function frame() {
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
   // (in the light, when she slips away, she glides: her feet do not race)
-  if (ma) poseMother(ma, t, Math.min(Math.abs(mo.z - oz), 1.6 * dt));
+  const stands = (st.slipAt >= 0 && st.kind !== 'fall') || ghostly;
+  if (ma) {
+    poseMother(ma, t, stands ? 0 : Math.min(Math.abs(mo.z - oz), 1.6 * dt));
+    ma.body.position.y += hover;
+    ma.body.visible = gone < 0.985;
+  }
   if (kid) poseChild(kid, t, Math.min(1, pl.speed / RUN), fall.hands);
   handKey.position.copy(camera.localToWorld(tv.set(-0.3, 0.32, 0.05)));
   handRim.position.copy(camera.localToWorld(tv.set(0.05, 0.02, -0.85)));
 
   const gz = mo.z + 8;
   U.uGlow.value.set(cx(gz), 1.35, gz);
-  U.uMa.value.set(cx(mo.z), 0, mo.z);
+  U.uMa.value.set(cx(mo.z), 0, mo.z + (gone > 0.6 ? 60 : 0)); // (smoke throws no shadow)
   glowBig.position.copy(U.uGlow.value);
   glowCore.position.copy(U.uGlow.value).add(tv.set(0, 0, 0.5));
   backLight.position.copy(U.uGlow.value).add(tv.set(0, 0.6, -2));
@@ -1249,7 +1442,6 @@ if (rvfc) {
 }
 
 async function begin() {
-  $('title').classList.remove('on');
   sound.start();
   // a phone's small speaker loses the voices under the tunnel's beds: the beds down, the voices up there
   if (TOUCH) audio.setVolumes({ ambience: 0.5, effects: 0.5, dialogue: 1.4 }); // (from 0.8, 0.85, 0.9)
@@ -1263,8 +1455,6 @@ async function begin() {
 }
 
 wake.muted = FORCE_MUTE;
-// test mode: say so on the title, so a silent run is never a mystery (open without ?mute for sound)
-if (FORCE_MUTE) document.querySelector('#title .note')!.textContent = 'SOUND OFF — test mode (?mute in the address). Remove ?mute to hear it.';
 plate.src = `${MEDIA}plate.mp4`;
 // (cut from its surge, so the cut starts at its first frame)
 // the whole cut in memory before the chase ends: an iPhone fetches nothing before a video plays, so at the
@@ -1301,7 +1491,7 @@ if (new URLSearchParams(location.search).has('diag')) {
 
 // for QA in the browser pane: the state, and keys that can be held without a keyboard
 Object.assign(window, {
-  __chase: { st, pl, mo, dist, slip, surge, hold: (code: string, on: boolean) => (on ? held.add(code) : held.delete(code)), reach: () => (reachAsked = true), camera, people: () => ({ ma, kid }),
+  __chase: { st, pl, mo, dist, slip, surge, frame, fallNow, hold: (code: string, on: boolean) => (on ? held.add(code) : held.delete(code)), reach: () => (reachAsked = true), camera, people: () => ({ ma, kid }),
     /** one stride of her walk stepped through by hand: where each foot is (world), to see they stay put */
     probeWalk: (n = 48) => {
       if (!ma) return null;

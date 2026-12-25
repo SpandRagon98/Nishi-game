@@ -30,7 +30,7 @@
       #code.bad { animation: bad 0.4s; border-color: #b3201a; }
       @keyframes bad { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
       #lock .row { display: flex; gap: 12px; justify-content: center; }
-      #title { background: rgba(0, 0, 0, 0.55); }
+      #title { background: #000; }
       .card { display: grid; gap: 14px; justify-items: center; padding: 0 8%; }
       .eyebrow { font: 500 12px/1 'IBM Plex Mono', monospace; letter-spacing: 0.22em; color: #7f9a9e; text-transform: uppercase; }
       h1 { margin: 0; font: 500 clamp(30px, 5vw, 52px)/1.05 'Cormorant Garamond', serif; letter-spacing: 0.08em; color: #e7ecea; }
@@ -54,8 +54,8 @@
       #act { top: 57vh; }
       #act b { display: inline-block; border: 1px solid rgba(207, 227, 228, 0.6); padding: 3px 7px; margin-right: 8px; font-weight: 500; }
       /* a dot where she looks */
-      #dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(230, 238, 240, 0.55); z-index: 3; pointer-events: none; transition: transform 0.2s, background 0.2s; }
-      #dot.hot { transform: scale(2.2); background: rgba(255, 255, 255, 0.9); }
+      #dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(230, 238, 240, 0.55); z-index: 3; pointer-events: none; transition: background 0.2s; }
+      #dot.hot { box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.9); }
       #dot.off { opacity: 0; }
       /* the objective, top left */
       #objective { position: fixed; left: 3.2vw; top: 4.5vh; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.5s; padding-left: 12px; border-left: 2px solid rgba(207, 227, 228, 0.55); text-shadow: 0 0 12px #000, 0 1px 3px #000; }
@@ -82,15 +82,8 @@
     <div id="title" class="layer on">
       <div class="card">
         <h1 class="tc-name">Ma’s Room</h1>
-        <div class="tc-story">
-          <p>The tape is still hissing. Ma’s voice, after twenty-seven years.</p>
-          <p>Nishipur Junction is on no map. But Ma would have had one.</p>
-          <p>Her room has been locked since the night she disappeared.</p>
-          <p>Tonight, you open it.</p>
-        </div>
-        <div class="tc-load" role="status"><i></i><span>LOADING</span></div>
-        <div class="keys">WASD OR ARROWS — WALK · MOUSE — LOOK · SHIFT — HURRY<br />F — PHONE TORCH · E OR CLICK — LOOK AT, PICK UP, OPEN</div>
-        <span class="note">About ten minutes · headphones recommended</span>
+        <div class="tc-story"><p>Locked since the night she disappeared.</p></div>
+        <div class="tc-load" role="status"><i></i><span></span></div>
       </div>
     </div>
 

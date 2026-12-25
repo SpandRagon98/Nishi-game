@@ -32,6 +32,10 @@ S.LINES = [
     ("d_c_darao", "child", "bn", "মা... দাঁড়াও!", 0.85, "void"),
     ("d_c_maamaa", "child", "bn", "মা! মা!", 1.0, "void"),
     ("d_c_chhere", "child", "bn", "মা... আমাকে ছেড়ে যেও না!", 0.8, "void_cry"),
+    # the second time she reaches her: only smoke. The third: thrown back down the dark
+    ("d_c_kothay", "child", "bn", "মা? কোথায় গেলে?", 0.85, "void"),
+    ("d_m_kachhe", "mother", "bn", "আমার কাছে আসিস না, অদিতি।", 0.88, "void_low"),
+    ("d_c_dure", "child", "bn", "মা... আমাকে দূরে সরিয়ে দিও না!", 0.85, "void_cry"),
     # the morning
     ("d_aditi_abar", "aditi_whisper", "bn", "আবার সেই স্বপ্ন...", 0.8, "room"),
     # her voice over the morning (a narrator, close and dry): who she is, in English
@@ -71,7 +75,9 @@ def wow(y, sr, depth, rate=0.6):
 
 
 def heard(x, sr, where):
-    if where in ("void", "void_cry"):
+    if where in ("void", "void_low", "void_cry"):
+        if where == "void_low":  # her takes come out above her range: down into it, and not quite alive
+            x = lower(np.asarray(x, np.float32), sr, 0.86)
         if where == "void_cry":
             x = shocked(x, sr, 1.0)
         # no walls anywhere: a long, dark tail and a far slap back

@@ -9,14 +9,16 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { audio, FORCE_MUTE } from '../../audio/engine';
+import { storyQuality } from '../../state/settings';
 import cassetteUrl from '../story/dream/assets/cassette.glb?url';
 import maUrl from '../story/dream/assets/ma.glb?url';
 import recorderUrl from '../story/dream/assets/recorder.glb?url';
 import { sfx } from '../story/dream/sfx';
 import { sound } from '../story/sound';
 import { chapterCard } from '../titlecard';
+import { go as goTo, leave, load, warmUp } from '../handoff';
 import { primeVideos, playVideo } from '../playvid';
-import { TOUCH, touchpad } from '../touchpad';
+import { IOS, TOUCH, touchpad } from '../touchpad';
 import { BORN, familyPhoto } from './family';
 import mapUrl from './assets/ma_map.jpg?url';
 import { briefcase, cable, microphone, mixer, reelDeck, researchWall, scope } from './maprops';
@@ -50,7 +52,7 @@ const H = 3.1;
 const EYE = 1.56;
 const WALK = 1.35;
 const HURRY = 2.4;
-const RAD = 0.24;
+const RAD = 0.18; // (a slight woman, turning a shoulder: a 0.8 m doorway leaves her room to be off centre)
 const MA = location.pathname.includes('/ma-room');
 /** Ma's room's north wall: on her room's own page it stands a metre further out (more room to move in) */
 const MA_N = MA ? -5.2 : -4.2;
@@ -73,7 +75,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /* ───────────────────────────── the renderer ───────────────────────────── */
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1 : 1.25));
+renderer.setPixelRatio(storyQuality().dpr);
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
@@ -143,14 +145,14 @@ function surface(kind: keyof typeof KIND, a: string, b = a, rough = 0.85) {
                 float gr = 1.0 - smoothstep(0.0, 0.035, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
                 c = uB * (0.93 + 0.1 * h13(vec3(id, 1.0))) * (1.0 - 0.1 * fbm(vec3(q * 3.0, 4.0)));
                 c = mix(c, vec3(0.34, 0.33, 0.3), gr);
-                rgh = mix(0.12, 0.8, gr);
+                rgh = mix(0.3, 0.85, gr);
                 hgt = -gr * 0.6;
               }
             #else
               // the dado: oil paint to 1.05 m, a dark line on top
               if (P.y < 1.05) {
                 c = uB * (0.9 + 0.16 * fbm(vec3(q * 3.0, 1.0)));
-                rgh = 0.45;
+                rgh = 0.62;
               }
               c *= 1.0 - 0.45 * smoothstep(0.012, 0.0, abs(P.y - 1.05));
             #endif
@@ -175,7 +177,7 @@ function surface(kind: keyof typeof KIND, a: string, b = a, rough = 0.85) {
             float m = fbm(vec3(p * 1.3, 0.0));
             c = uA * (0.72 + 0.4 * m) * (0.9 + 0.2 * vn(vec3(p * 9.0, 1.0)));
             float polish = fbm(vec3(p * 0.6, 7.0));
-            rgh = mix(0.48, 0.16, smoothstep(0.38, 0.62, polish));
+            rgh = mix(0.68, 0.4, smoothstep(0.38, 0.62, polish));
             float cr = abs(fbm(vec3(p * 1.2, 4.0)) - 0.5);
             float crack = smoothstep(0.005, 0.0, cr) * smoothstep(0.58, 0.72, fbm(vec3(p * 0.4, 8.0)));
             c *= 1.0 - 0.6 * crack;
@@ -193,7 +195,7 @@ function surface(kind: keyof typeof KIND, a: string, b = a, rough = 0.85) {
             vec2 f = fract(p / 0.3);
             float gr = 1.0 - smoothstep(0.0, 0.012, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
             c *= 1.0 - 0.45 * gr;
-            rgh = 0.32 + 0.2 * fbm(vec3(p, 6.0));
+            rgh = 0.5 + 0.2 * fbm(vec3(p, 6.0));
             hgt = -gr * 0.5;
           #elif KIND == 4
             // the ceiling: whitewash, a brown stain where the roof leaked
@@ -219,7 +221,7 @@ function surface(kind: keyof typeof KIND, a: string, b = a, rough = 0.85) {
             float g = fbm(vec3(q.x * 30.0, q.y * 1.2, 0.0));
             float rings = 0.5 + 0.5 * sin(q.x * 90.0 + g * 14.0);
             c = uA * (0.7 + 0.25 * g + 0.12 * rings);
-            rgh = 0.5 + 0.2 * g;
+            rgh = 0.62 + 0.2 * g;
             hgt = rings * 0.15;
           #endif
           return c;
@@ -291,9 +293,10 @@ function wall(axis: 'x' | 'z', c: number, a0: number, a1: number, holes: Hole[],
       else box(s0, s1, y0, y1, b0, b1, mat);
     }
   };
-  const solid = (b0: number, b1: number) => {
+  // (`wall`: hands cannot reach through it. Over a sill they can)
+  const solid = (b0: number, b1: number, wall = true) => {
     if (b1 - b0 < 1e-3) return;
-    solids.push(axis === 'z' ? { x0: b0, x1: b1, z0: c - T / 2, z1: c + T / 2, wall: true } : { x0: c - T / 2, x1: c + T / 2, z0: b0, z1: b1, wall: true });
+    solids.push(axis === 'z' ? { x0: b0, x1: b1, z0: c - T / 2, z1: c + T / 2, wall } : { x0: c - T / 2, x1: c + T / 2, z0: b0, z1: b1, wall });
   };
   let at = a0;
   for (const [h0, h1, y0, y1] of cuts) {
@@ -301,7 +304,7 @@ function wall(axis: 'x' | 'z', c: number, a0: number, a1: number, holes: Hole[],
     solid(at, h0);
     piece(h0, h1, 0, y0);
     piece(h0, h1, y1, top);
-    if (y0 > 0.3) solid(h0, h1);
+    if (y0 > 0.3) solid(h0, h1, false);
     at = h1;
   }
   piece(at, a1, 0, top);
@@ -649,7 +652,7 @@ windowAt('z', -4.2, -0.8, -0.2, 1.85, 2.4, -1);
 
 /* ───────────────────────────── light ───────────────────────────── */
 
-const hemi = new THREE.HemisphereLight('#4a6488', '#0d0f12', 0.55);
+const hemi = new THREE.HemisphereLight('#4a6488', '#0d0f12', 0.8);
 scene.add(hemi);
 
 /** cold light from the lane through a window, casting its bars */
@@ -667,10 +670,15 @@ function moon(from: THREE.Vector3, to: THREE.Vector3, power: number, size = 1024
   return l;
 }
 const moons = [
-  moon(new THREE.Vector3(-1.9, 5.6, 9.5), new THREE.Vector3(-3.0, 0, 1.8), 700),
-  moon(new THREE.Vector3(4.6, 5.4, 9.5), new THREE.Vector3(3.1, 0, 2.0), 600),
-  moon(new THREE.Vector3(-2.2, 5.0, -9.0), new THREE.Vector3(-3.2, 0.6, -2.4), 420, 512),
+  moon(new THREE.Vector3(-1.9, 5.6, 9.5), new THREE.Vector3(-3.0, 0, 1.8), 240),
+  moon(new THREE.Vector3(4.6, 5.4, 9.5), new THREE.Vector3(3.1, 0, 2.0), 190),
+  moon(new THREE.Vector3(-2.2, 5.0, -9.0), new THREE.Vector3(-3.2, 0.6, -2.4), 150, 512),
 ];
+
+// what the moonlit sheet and floor throw back into her room
+const bounce = new THREE.PointLight('#8fa9dc', 1.5, 6, 1.3);
+bounce.position.set(-3.0, 1.1, 2.2);
+scene.add(bounce);
 
 /** the corridor's one bare bulb, on its flex from the ceiling */
 const BULB = new THREE.Vector3(0.6, 2.55, -0.7);
@@ -747,7 +755,7 @@ camera.add(torch, torch.target);
 /* ───────────────────────────── Ma's Room (preview/ma-room): the same flat, after the tape ───────────────────────────── */
 
 // the prayer niche's back stands into her mother's room
-solids.push({ x0: 1.15, x1: 2.45, z0: -2.05, z1: -1.4, wall: true });
+solids.push({ x0: 1.15, x1: 2.45, z0: -2.05, z1: -1.4 }, { x0: 1.15, x1: 2.45, z0: -2.05, z1: -1.8, wall: true }); // (its back wall: the shrine and the keys are in front of it)
 /** her mother's tube light, in a room with no window: dead until she finds the switch, then it struggles */
 const maTube = MA ? new THREE.PointLight('#e2efff', 0, 9, 1.5) : null;
 const maTubeMat = new THREE.MeshStandardMaterial({ color: '#dfe9f0', emissive: '#d8ecff', emissiveIntensity: 0 });
@@ -823,7 +831,7 @@ gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1.2, s
 gtao.blendIntensity = 0.85;
 { const set = gtao.setSize.bind(gtao); gtao.setSize = (w: number, h: number) => set(Math.round(w / 2), Math.round(h / 2)); } // half-res AO: ~20 → 26 fps
 composer.addPass(gtao);
-const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.6, 0.9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.14, 0.45, 1.05);
 composer.addPass(bloom);
 const film = new ShaderPass({
   uniforms: {
@@ -1393,8 +1401,9 @@ function dress(photo: THREE.Texture | null, cassetteSrc: THREE.Object3D, recorde
     id: 'hook',
     at: new THREE.Vector3(4.6, 1.5, -0.1),
     r: 0.2,
+    when: () => !st.keys,
     verb: () => 'THE KEY HOOK',
-    use: () => think(st.keys ? 'I’ll hang them back. Later.' : 'Empty. I hang them here every night. I know I did.'),
+    use: () => think('Empty. I hang them here every night. I know I did.'),
   });
   thing({
     id: 'madoor',
@@ -1529,6 +1538,7 @@ function dress(photo: THREE.Texture | null, cassetteSrc: THREE.Object3D, recorde
     id: 'shrine',
     at: new THREE.Vector3(1.85, 1.3, -1.65),
     r: 0.28,
+    when: () => MA || st.keys, // (her keys lie in front of it: those first)
     verb: () => 'LOOK AT THE SHRINE',
     use: () => inspect(shrinePhoto, 'They garlanded her photograph the year after. I never light this lamp. Somebody lit it tonight.'),
   });
@@ -1699,7 +1709,7 @@ function dress(photo: THREE.Texture | null, cassetteSrc: THREE.Object3D, recorde
     id: 'peep',
     at: new THREE.Vector3(5.12, 1.55, -0.7),
     r: 0.12,
-    when: () => !st.open,
+    when: () => !st.open && !st.peeped && !st.keys, // (once: after that the door is what she wants)
     verb: () => 'LOOK THROUGH THE PEEPHOLE',
     use: () => {
       peepAt = now();
@@ -2469,6 +2479,10 @@ const fwd = new THREE.Vector3();
 const toT = new THREE.Vector3();
 let last = now();
 let target: Thing | null = null;
+let lastTarget: Thing | null = null;
+const dotAt = { x: 0.5, y: 0.5 };
+/** what the story needs her to find: offered from further off and further to the side than the rest */
+const STORY = new Set(['keys', 'door', 'peep', 'cassette', 'deck', 'madoor', 'photo', 'switch', 'cupboard', 'briefcase', 'drawer1', 'family', 'map']);
 const cam = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
 let snowAt = 0;
 
@@ -2499,6 +2513,48 @@ function blocked(ax: number, az: number, bx: number, bz: number) {
     if (ok && t0 < t1) return true;
   }
   return false;
+}
+
+/** the doorways' middles (all 0.8 m or more wide); `z`: walked through along z */
+const DOORWAYS: { x: number; z: number; along: 'x' | 'z' }[] = [
+  { x: -0.9, z: 0, along: 'z' },
+  { x: -3.2, z: -1.4, along: 'z' },
+  { x: -0.4, z: -1.4, along: 'z' },
+  { x: 3.7, z: -1.4, along: 'z' },
+  { x: 5.2, z: -0.7, along: 'x' },
+];
+/** walking at a doorway a little off its middle: she drifts to the opening instead of stopping at the frame */
+function aimDoorway(dt: number) {
+  for (const d of DOORWAYS) {
+    const a = d.along;
+    const b = a === 'x' ? 'z' : 'x';
+    const v = a === 'x' ? pl.vx : pl.vz;
+    const w = a === 'x' ? pl.vz : pl.vx;
+    const to = d[a] - pl[a];
+    const off = d[b] - pl[b];
+    if (Math.abs(to) > 0.55 || Math.abs(off) > 0.62 || Math.abs(off) < 0.12 || Math.abs(v) < Math.abs(w) || v * to < -0.02) continue;
+    pl[b] += Math.sign(off) * Math.min(Math.abs(off) - 0.1, Math.abs(v) * 0.75 * dt);
+  }
+}
+
+/** her step from (ox, oz) ran into furniture: the same step turned a little, then more, until one is clear */
+function slideFrom(ox: number, oz: number) {
+  const mx = pl.x - ox;
+  const mz = pl.z - oz;
+  // (already against something, or in it: any step that is no deeper in will do, so she can never be stuck)
+  const lim = Math.max(pl.y + STEP, groundAt(ox, oz));
+  for (const a of [0.35, 0.7, 1.05, 1.4, 1.75])
+    for (const s of [1, -1]) {
+      const c = Math.cos(a * s);
+      const n = Math.sin(a * s);
+      const k = Math.max(0.35, Math.cos(a)); // slower the more it is turned
+      pl.x = ox + (mx * c - mz * n) * k;
+      pl.z = oz + (mx * n + mz * c) * k;
+      collide();
+      if (groundAt(pl.x, pl.z) <= lim) return;
+    }
+  pl.x = ox;
+  pl.z = oz;
 }
 
 function collide() {
@@ -2576,13 +2632,10 @@ function tick() {
   const oz = pl.z;
   pl.x += pl.vx * dt;
   pl.z += pl.vz * dt;
+  if (want > 0) aimDoorway(dt);
   collide();
-  // furniture higher than a step blocks her; slide along it if one axis is free
-  if (groundAt(pl.x, pl.z) > pl.y + STEP) {
-    if (groundAt(pl.x, oz) <= pl.y + STEP) pl.z = oz;
-    else if (groundAt(ox, pl.z) <= pl.y + STEP) pl.x = ox;
-    else (pl.x = ox), (pl.z = oz);
-  }
+  // furniture higher than a step blocks her: she slides round it, whichever way is nearest her own
+  if (groundAt(pl.x, pl.z) > pl.y + STEP) slideFrom(ox, oz);
   // Space: jump; gravity brings her down onto whatever is under her
   const ground = groundAt(pl.x, pl.z);
   let grounded = pl.y <= ground + 0.01;
@@ -2687,24 +2740,42 @@ function tick() {
   // ── what she is looking at ──
   target = null;
   if (free && !sit) {
+    // near is enough: anything within reach and more or less in front of her offers itself. What she looks
+    // straight at comes first, then what the story wants, then the nearest
     camera.getWorldDirection(fwd);
+    const flat = Math.hypot(fwd.x, fwd.z) || 1;
     let best = 1e9;
     for (const th of things) {
       if (th.when && !th.when()) continue;
       toT.copy(th.at).sub(camera.position);
+      const hd = Math.hypot(toT.x, toT.z);
       const d = toT.length();
-      if (d > 2.6) continue;
+      const want = STORY.has(th.id);
+      if (hd > (want ? 2.4 : 2)) continue;
       const ang = Math.acos(THREE.MathUtils.clamp(toT.dot(fwd) / d, -1, 1));
-      const lim = Math.atan(th.r / d) + 0.1;
-      if (ang > lim) continue;
-      const pull = Math.min(0.3, d * 0.5);
+      const side = Math.acos(THREE.MathUtils.clamp((toT.x * fwd.x + toT.z * fwd.z) / (hd * flat || 1), -1, 1));
+      const aimed = ang < Math.atan(th.r / d) + 0.06;
+      if (!aimed && side > THREE.MathUtils.lerp(want ? 1.35 : 0.8, want ? 0.6 : 0.4, ramp(hd, 0.5, 2.2))) continue;
+      const pull = Math.min(0.3, hd * 0.5);
       if (blocked(camera.position.x, camera.position.z, th.at.x - (toT.x / d) * pull, th.at.z - (toT.z / d) * pull)) continue;
-      const score = ang / lim + d * 0.1;
+      const score = ang + hd * 0.2 - (aimed ? 0.7 : 0) - (want ? 0.35 : 0) - (th === lastTarget ? 0.1 : 0);
       if (score < best) {
         best = score;
         target = th;
       }
     }
+    lastTarget = target;
+  }
+  // the dot goes to what the prompt is about
+  {
+    let [x, y] = [0.5, 0.5];
+    if (target) {
+      toT.copy(target.at).project(camera);
+      if (toT.z < 1) (x = THREE.MathUtils.clamp(toT.x * 0.5 + 0.5, 0.06, 0.94)), (y = THREE.MathUtils.clamp(0.5 - toT.y * 0.5, 0.08, 0.92));
+    }
+    dotAt.x += (x - dotAt.x) * (1 - Math.exp(-dt * 16));
+    dotAt.y += (y - dotAt.y) * (1 - Math.exp(-dt * 16));
+    dot.style.transform = `translate(${((dotAt.x - 0.5) * innerWidth).toFixed(1)}px, ${((dotAt.y - 0.5) * innerHeight).toFixed(1)}px)${target ? ' scale(2.2)' : ''}`;
   }
   dot.classList.toggle('off', !free);
   dot.classList.toggle('hot', !!target);
@@ -2751,7 +2822,9 @@ function tick() {
       void audio.ctx?.suspend();
       // the story goes on: after the tape, Ma's Room; after Ma's Room (Kabir pulls up outside), the drive
       const tape = $<HTMLVideoElement>('tape');
-      const next = () => (location.href = `../${MA ? 'kolkata-drive' : 'ma-room'}/${location.search}`);
+      const to = MA ? 'kolkata-drive' : 'ma-room';
+      const next = () => goTo(to);
+      setTimeout(() => load(to, () => (composer.dispose(), renderer.dispose(), renderer.forceContextLoss())), 900);
       tape.muted = FORCE_MUTE;
       tape.classList.add('on');
       tape.onended = next;
@@ -2770,15 +2843,15 @@ function tick() {
   if (Math.random() < 0.012) bk *= rnd(0.2, 0.7);
   if (b2 >= 0 && b2 < 3.4) bk *= b2 < 0.25 ? 0.3 : b2 < 2.6 ? 0 : Math.random() < 0.5 ? 0.15 : 1;
   bulb.intensity = 6.5 * bk;
-  bulbMat.emissiveIntensity = 3 * bk;
+  bulbMat.emissiveIntensity = 1.8 * bk;
   // the landing's tube, starting and failing; while she looks through the peephole it goes out
   let tk = Math.random() < 0.03 ? rnd(0.1, 0.6) : 1;
   if (peeping) {
     const u = t - peepAt;
     if (u > 2.4 && u < 3.3) tk = u < 2.5 || (u > 2.9 && u < 3.0) ? 0.4 : 0;
   }
-  landing.intensity = 6 * tk;
-  tubeMat.emissiveIntensity = 4 * tk;
+  landing.intensity = 4.6 * tk;
+  tubeMat.emissiveIntensity = 1.8 * tk;
   gapMat.opacity = st.open ? 0 : 0.5 * tk;
   // the flame and the red bulb
   flame.intensity = 0.95 + 0.25 * Math.sin(t * 13) * Math.sin(t * 7.3) + rnd(-0.08, 0.08);
@@ -2789,7 +2862,7 @@ function tick() {
   // the TV's snow
   if (things3.tvScreen && things3.tvLight) {
     const on = st.tv ? 1 : 0;
-    (things3.tvScreen.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.6 * on;
+    (things3.tvScreen.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1 * on;
     things3.tvLight.intensity = on * (2.4 + Math.random() * 1.4);
     if (on && t - snowAt > 1 / 15) {
       snowAt = t;
@@ -2816,11 +2889,11 @@ function tick() {
     else if (u >= 3.4) k = (0.9 + 0.05 * Math.sin(t * 31) * Math.sin(t * 2.3)) * (Math.random() < 0.005 ? rnd(0.08, 0.5) : 1);
     if (k > 0.3 && tubeWas <= 0.3 && audio.ctx) audio.burst(audio.ctx.currentTime, 0.03, 0.22, { type: 'bandpass', f: 2600, q: 4 }, audio.buses.effects);
     tubeWas = k;
-    maTube.intensity = 7 * k;
-    maTubeMat.emissiveIntensity = 4 * k;
+    maTube.intensity = 5.5 * k;
+    maTubeMat.emissiveIntensity = 1.8 * k;
   }
   hemiK += ((MA && inMa ? (st.lightAt >= 0 && t - st.lightAt > 3.4 ? 0.8 : 0.12) : 1) - hemiK) * (1 - Math.exp(-dt * 2.5));
-  hemi.intensity = 0.55 * hemiK;
+  hemi.intensity = 0.8 * hemiK;
   scene.environmentIntensity = 0.1 * hemiK; // (the room's reflections too: a windowless room has none of the night's)
   // the front door's opening shows the landing: the torch's and the bulb's shadows follow the doors
   if (st.torch) torch.shadow.needsUpdate = true;
@@ -2903,7 +2976,6 @@ function tick() {
 /* ───────────────────────────── start ───────────────────────────── */
 
 async function begin() {
-  $('title').classList.remove('on');
   sound.start();
   st.phase = 'play';
   st.start = now();
@@ -2912,14 +2984,16 @@ async function begin() {
   canvas.requestPointerLock?.()?.catch?.(() => {});
 }
 
-if (FORCE_MUTE) document.querySelector('#title .note')!.textContent = 'SOUND OFF — test mode (?mute in the address). Remove ?mute to hear it.';
-chapterCard(loadAll(), () => void begin(), { canvas });
+// (nothing is drawn until it is all ready: the card is up, or a cutscene is playing in front)
+const ready = loadAll()
+  .then(() => (IOS ? undefined : warmUp(renderer, composer.readBuffer, scene, camera)))
+  .then(() => void requestAnimationFrame(frame));
+chapterCard(ready, () => void begin(), { canvas });
 // started from the game's menu (?story): back to the menu (Chapter 1 stays apart for now); otherwise the
 // prologue from the top
 const story = new URLSearchParams(location.search).has('story');
 if (story) $('again').textContent = '◂ BACK TO THE MENU';
-$('again').addEventListener('click', () => (location.href = MA ? location.href : story ? `../../${location.search.replace('?story', '').replace(/^&/, '?')}` : `../dream-chase/${location.search}`));
-requestAnimationFrame(frame);
+$('again').addEventListener('click', () => leave(MA ? location.href : story ? `../../${location.search.replace('?story', '').replace(/^&/, '?')}` : `../dream-chase/${location.search}`));
 
 // QA in the browser pane: the state, where she stands, and keys that can be held without a keyboard
 Object.assign(window, {

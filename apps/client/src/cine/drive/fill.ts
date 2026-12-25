@@ -9,9 +9,10 @@
  * chosen per window, not per building.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type V2 = THREE.Vector2;
-type Road = { from: number; to: number; names: string[]; half: number };
+type Road = { from: number; to: number; names: string[]; half: number; park?: boolean };
 export type FillCtx = {
   scene: THREE.Scene;
   RS: number[];
@@ -25,6 +26,8 @@ export type FillCtx = {
   /** the district's parks: trees there, never buildings */
   inPark: (p: V2) => boolean;
   weather: (m: THREE.MeshStandardMaterial, k: number) => void;
+  /** 0..1: how much of the relief (balconies, ledges) */
+  detail: number;
   /** places nothing may go (the fallen tree, her corners), with a radius */
   keep: { p: V2; r: number }[];
   /** the map's edge */
@@ -334,12 +337,63 @@ class Build {
   }
 }
 
+/** what stands proud of a building's face: ledges at every floor, sunshades, balconies with their rails, a parapet;
+ *  black water tanks and stair-heads on the roof */
+class Relief {
+  boxes: THREE.BufferGeometry[] = [];
+  tanks: THREE.Matrix4[] = [];
+  box(w: number, h: number, d: number, x: number, y: number, zz: number, f: THREE.Matrix4, c: THREE.Color) {
+    const g = new THREE.BoxGeometry(w, h, d).translate(x, y, zz).applyMatrix4(f);
+    g.deleteAttribute('uv');
+    const n = g.getAttribute('position').count;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
+    this.boxes.push(g);
+  }
+  /** a front from p to q (its outward normal n), floors above the shop floor */
+  front(p: V2, q: V2, n: V2, H: number, floors: number, c: THREE.Color, detail: number) {
+    const L = p.distanceTo(q);
+    const f = new THREE.Matrix4().compose(new THREE.Vector3((p.x + q.x) / 2, 0, (p.y + q.y) / 2), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(n.x, n.y)), new THREE.Vector3(1, 1, 1));
+    const pale = c.clone().multiplyScalar(0.85);
+    const iron = new THREE.Color('#15171a');
+    for (let i = 0; i <= floors; i++) this.box(L, i === floors ? 0.3 : 0.16, i === floors ? 0.42 : 0.26, 0, SHOP + i * FLOOR - 0.06, 0.12, f, pale);
+    this.box(L, 0.75, 0.16, 0, H + 0.36, -0.08, f, pale);
+    if (detail < 0.5) return;
+    for (let i = 0; i < floors; i++) {
+      const bays = Math.floor(L / BAY);
+      for (let b = 0; b < bays; b++) {
+        const x = -L / 2 + (b + 0.5) * (L / bays);
+        const y = SHOP + i * FLOOR;
+        if (r() < 0.24) {
+          this.box(2.3, 0.12, 0.95, x, y + 0.02, 0.5, f, pale);
+          this.box(2.3, 0.05, 0.04, x, y + 0.98, 0.95, f, iron);
+          this.box(2.3, 0.04, 0.04, x, y + 0.2, 0.95, f, iron);
+          for (const s of [-1, 1]) this.box(0.04, 0.05, 0.92, x + s * 1.13, y + 0.98, 0.5, f, iron), this.box(0.12, 0.35, 0.6, x + s * 0.8, y - 0.2, 0.3, f, pale);
+          for (let k = 0; k <= 9; k++) this.box(0.025, 0.95, 0.025, x - 1.12 + k * 0.249, y + 0.55, 0.95, f, iron);
+          // washing left out in the wet
+          if (r() < 0.5) for (let k = 0; k < 3; k++) this.box(r(0.3, 0.6), r(0.5, 0.8), 0.02, x - 0.7 + k * 0.68, y + 0.66, 1.0, f, pick(LAUNDRY));
+        } else if (r() < 0.5) this.box(1.7, 0.07, 0.5, x, y + FLOOR * 0.86, 0.24, f, pale);
+        // the air-conditioner, dripping
+        else if (r() < 0.3) this.box(0.8, 0.52, 0.34, x + 0.7, y + 0.85, 0.2, f, AC);
+      }
+    }
+  }
+  roof(mid: V2, H: number) {
+    for (let k = 0; k < 1 + Math.floor(r(0, 2.5)); k++) {
+      const sc = r(0.8, 1.25);
+      this.tanks.push(new THREE.Matrix4().compose(new THREE.Vector3(mid.x + r(-2.5, 2.5), H + 1.3, mid.y + r(-2.5, 2.5)), new THREE.Quaternion(), new THREE.Vector3(sc, sc, sc)));
+    }
+  }
+}
+const LAUNDRY = ['#8c2f2a', '#c9b37a', '#2f4f7a', '#cfc9bb', '#6b3b6b', '#3d6a4c'].map((c) => new THREE.Color(c));
+const AC = new THREE.Color('#a5a69e');
+
 /** put up the terraces and plant the trees; returns how many of each */
 export function fillCity(ctx: FillCtx) {
   const { ROADS, sideAt, routeDir, project, wallPush, nearOtherRoad } = ctx;
   const upper = new Build();
   const street = new Build();
   const roofs = new Build();
+  const relief = new Relief();
   const V = THREE.Vector2;
   let built = 0;
   let planted = 0;
@@ -369,9 +423,11 @@ export function fillCity(ctx: FillCtx) {
     const s1r = ctx.RS[road.to];
     for (const side of [-1, 1] as const) {
       // Chowringhee's west side is the Maidan: open ground and old trees, as it really is
-      if (ri === 1 && side === 1) {
-        for (let s = s0r + 4; s < s1r - 4; s += r(5, 8))
-          for (let lat = road.half + r(3.2, 4.5); lat < road.half + 34; lat += r(5, 8.5)) {
+      if (road.park || (ri === 1 && side === 1)) {
+        // (the road through it: glades between the trees, so the bends open and close)
+        for (let s = s0r + 4; s < s1r - 4; s += road.park ? r(7, 12) : r(5, 8))
+          for (let lat = road.half + r(3.2, 4.5); lat < road.half + (road.park ? 26 : 34); lat += road.park ? r(6, 11) : r(5, 8.5)) {
+            if (road.park && Math.sin(s * 0.045 + side * 1.3) > 0.55 && lat < 18) continue;
             const p = sideAt(s + r(-1.5, 1.5), side * lat);
             if (free(p, road, 1.4) && nearOtherRoad(p, road.names) > 4 && !tooClose(p, 4.2)) plant(p, r(1.0, 1.6));
           }
@@ -416,6 +472,14 @@ export function fillCity(ctx: FillCtx) {
             upper.wall(p, q, SHOP, H, n, tint, offU / CELLS, BAY * CELLS, offV / CELLS, FLOOR * CELLS);
           }
           roofs.roof(ring, H, new THREE.Color('#2b2826'));
+          {
+            const n = ring[0].clone().add(ring[1]).multiplyScalar(0.5).sub(mid);
+            const e = ring[1].clone().sub(ring[0]);
+            const out = new V(e.y, -e.x).normalize();
+            if (out.dot(n) < 0) out.negate();
+            relief.front(ring[0], ring[1], out, H, floors, tint, ctx.detail);
+          }
+          relief.roof(mid, H);
           ctx.addWall(ring);
           built++;
           ok = true;
@@ -435,6 +499,52 @@ export function fillCity(ctx: FillCtx) {
     }
   });
 
+  // behind the front row: the taller, newer blocks of the back lanes, seen over the roofs when the sky lights up
+  ROADS.forEach((road, ri) => {
+    for (const side of [-1, 1] as const) {
+      if (road.park || (ri === 1 && side === 1)) continue;
+      for (let s = ctx.RS[road.from] + 8; s < ctx.RS[road.to] - 14; ) {
+        const w = r(11, 17);
+        const lat0 = road.half + r(19, 25);
+        const depth = r(9, 13);
+        const ring = [[0, 0], [w, 0], [w, depth], [0, depth]].map(([a, b]) => sideAt(s + a, side * (lat0 + b), new V(), 1));
+        const samples = [0, 0.33, 0.66, 1].flatMap((a) => [0, 0.5, 1].map((b) => sideAt(s + w * a, side * (lat0 + depth * b), new V(), 1)));
+        if (routeDir(s, new V(), 1).dot(routeDir(s + w, new V(), 1)) > 0.995 && samples.every((p) => free(p, road, 0.4) && !ctx.inPark(p))) {
+          const mid = ring.reduce((m, p) => m.add(p), new V()).multiplyScalar(0.25);
+          const floors = 5 + Math.floor(r(0, 4));
+          const H = SHOP + floors * FLOOR;
+          const tint = pick(PLASTER).clone().multiplyScalar(r(0.55, 0.8));
+          const [ou, ov] = [Math.floor(r(0, CELLS)), Math.floor(r(0, CELLS))];
+          ring.forEach((p, i) => {
+            const q = ring[(i + 1) % 4];
+            const e = q.clone().sub(p);
+            const n = new V(e.y, -e.x).normalize();
+            if (n.dot(p.clone().add(q).multiplyScalar(0.5).sub(mid)) < 0) n.negate();
+            upper.wall(p, q, 0, H, n, tint, ou / CELLS, BAY * CELLS, ov / CELLS, FLOOR * CELLS);
+          });
+          roofs.roof(ring, H, new THREE.Color('#262423'));
+          relief.roof(mid, H);
+          ctx.addWall(ring);
+          built++;
+          s += w + r(1, 7);
+        } else s += 5;
+      }
+    }
+  });
+  if (relief.boxes.length) {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    ctx.weather(m, 0.8);
+    const mesh = new THREE.Mesh(mergeGeometries(relief.boxes)!, m);
+    mesh.castShadow = mesh.receiveShadow = true;
+    ctx.scene.add(mesh);
+    // the black plastic tank on every roof in the city
+    const tank = mergeGeometries([new THREE.CylinderGeometry(0.62, 0.65, 1.3, 14), new THREE.CylinderGeometry(0.2, 0.62, 0.28, 14).translate(0, 0.79, 0), ...[-0.35, 0, 0.35].map((y) => new THREE.CylinderGeometry(0.67, 0.67, 0.06, 14, 1, true).translate(0, y, 0)), new THREE.BoxGeometry(1.5, 0.1, 1.5).translate(0, -0.7, 0), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => new THREE.BoxGeometry(0.1, 0.6, 0.1).translate(a * 0.6, -1.0, b * 0.6)))])!;
+    const im = new THREE.InstancedMesh(tank, new THREE.MeshStandardMaterial({ color: '#0b0c0d', roughness: 0.5 }), relief.tanks.length);
+    relief.tanks.forEach((t, i) => im.setMatrixAt(i, t));
+    im.computeBoundingSphere();
+    ctx.scene.add(im);
+  }
+
   const f = facade();
   const sh = shops();
   const mats: [Build, THREE.MeshStandardMaterial][] = [
@@ -448,6 +558,7 @@ export function fillCity(ctx: FillCtx) {
     ctx.weather(m, 0.7);
     const mesh = new THREE.Mesh(b.geometry(), m);
     mesh.matrixAutoUpdate = false;
+    mesh.castShadow = mesh.receiveShadow = true;
     ctx.scene.add(mesh);
   }
   console.info('[drive] filled in', built, 'buildings,', planted, 'trees; refused', why);
