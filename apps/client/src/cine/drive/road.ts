@@ -254,12 +254,15 @@ export function makeMirror(scale: number, every: number) {
   const look = new THREE.Vector3();
   const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   let n = 0;
+  let rest = every;
   uRefl.value = rt.texture;
   uReflK.value = 1;
   return {
+    /** drawn afresh every so many frames; 0: not at all, a plain sheen instead */
+    pace: (k: number) => ((rest = k), (uReflK.value = k ? 1 : 0)),
     size: (w: number, h: number) => rt.setSize(Math.max(4, Math.round(w * scale)), Math.max(4, Math.round(h * scale))),
     render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, from: THREE.PerspectiveCamera) {
-      if (n++ % every) return;
+      if (!rest || n++ % rest) return;
       from.getWorldDirection(look);
       cam.position.set(from.position.x, -from.position.y, from.position.z);
       cam.up.set(0, -1, 0);
@@ -283,7 +286,7 @@ export function makeMirror(scale: number, every: number) {
  * GLSL: the light a wet surface gives back. `w` 0 (damp) to 1 (standing water), `nn` the surface's slope (its water
  * ripples the picture), all in world space. Without the mirror: a cold sheen off the mist.
  */
-const MIRROR = /* glsl */ `
+export const MIRROR = /* glsl */ `
   uniform sampler2D uRefl; uniform mat4 uReflM; uniform float uReflK;
   vec3 wetLight(vec3 wp, float w, vec2 nn, vec3 V){
     float fres = 0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
@@ -298,7 +301,7 @@ const MIRROR = /* glsl */ `
     a += texture2D(uRefl, uv + vec2(0.003, s)).rgb * 0.16 + texture2D(uRefl, uv - vec2(0.003, s)).rgb * 0.12;
     return min(a, vec3(2.5)) * fres * mix(0.42, 1.0, w);
   }`;
-const mirrorUniforms = (sh: THREE.WebGLProgramParametersWithUniforms) => Object.assign(sh.uniforms, { uRefl, uReflM, uReflK });
+export const mirrorUniforms = (sh: THREE.WebGLProgramParametersWithUniforms) => Object.assign(sh.uniforms, { uRefl, uReflM, uReflK });
 
 /* ───────────────────────────── tarmac ───────────────────────────── */
 

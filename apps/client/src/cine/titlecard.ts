@@ -2,8 +2,8 @@ import { FORCE_MUTE } from '../audio/engine';
 import { cue, HANDED, park } from './handoff';
 
 /**
- * The chapter card every story page opens on: the chapter's name and one line, on black, and a hair of a
- * loading mark if it takes a while. No PLAY: the scene starts under the card as it fades. Coming from the
+ * The chapter card every story page opens on: the chapter's name and one line, on black, and a
+ * turning ring while it loads. No PLAY: the scene starts under the card as it fades. Coming from the
  * scene before (handoff.ts) the page is already loaded: the name is all there is time to read. Browsers keep
  * sound and mouse capture for a gesture, so the first key or click after that unlocks both (sound.start already listens for it; the mouse is captured here).
  *

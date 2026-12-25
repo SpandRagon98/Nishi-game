@@ -419,15 +419,15 @@ export function fillCity(ctx: FillCtx) {
   const tooClose = (p: V2, d: number) => ctx.trees.some((m) => Math.hypot(m.elements[12] - p.x, m.elements[14] - p.y) < d);
 
   ROADS.forEach((road, ri) => {
+    if (road.park) return; // (the Maidan is field.ts's)
     const s0r = ctx.RS[road.from];
     const s1r = ctx.RS[road.to];
     for (const side of [-1, 1] as const) {
       // Chowringhee's west side is the Maidan: open ground and old trees, as it really is
-      if (road.park || (ri === 1 && side === 1)) {
+      if (ri === 1 && side === 1) {
         // (the road through it: glades between the trees, so the bends open and close)
-        for (let s = s0r + 4; s < s1r - 4; s += road.park ? r(7, 12) : r(5, 8))
-          for (let lat = road.half + r(3.2, 4.5); lat < road.half + (road.park ? 26 : 34); lat += road.park ? r(6, 11) : r(5, 8.5)) {
-            if (road.park && Math.sin(s * 0.045 + side * 1.3) > 0.55 && lat < 18) continue;
+        for (let s = s0r + 4; s < s1r - 4; s += r(5, 8))
+          for (let lat = road.half + r(3.2, 4.5); lat < road.half + 34; lat += r(5, 8.5)) {
             const p = sideAt(s + r(-1.5, 1.5), side * lat);
             if (free(p, road, 1.4) && nearOtherRoad(p, road.names) > 4 && !tooClose(p, 4.2)) plant(p, r(1.0, 1.6));
           }

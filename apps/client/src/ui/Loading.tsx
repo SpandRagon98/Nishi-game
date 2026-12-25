@@ -96,7 +96,7 @@ export function Loading() {
         </section>
         <div className="loading-bar">
           <Meter value={progress} tone="crimson" />
-          <span>{ready ? 'The station is waiting.' : progress < 1 ? 'Developing the reels…' : 'Threading the tape…'}</span>
+          <span>{!ready && <i className="spin" />}{ready ? 'The station is waiting.' : progress < 1 ? 'Developing the reels…' : 'Threading the tape…'}</span>
         </div>
         {ready && start?.kind !== 'multi' && <Btn primary onClick={begin}>Enter the station</Btn>}
         {ready && start?.kind === 'multi' && <p className="muted">Joining your team…</p>}
@@ -121,7 +121,7 @@ export function Boot({ progress }: { progress: number }) {
         <h1 className="brand-title small">NISHI</h1>
         <div className="loading-bar">
           <Meter value={progress} tone="crimson" />
-          <span>Painting the station · {Math.round(progress * 100)}%</span>
+          <span><i className="spin" />Painting the station · {Math.round(progress * 100)}%</span>
         </div>
       </div>
     </div>

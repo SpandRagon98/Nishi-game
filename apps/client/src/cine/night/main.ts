@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { makeSink } from './sink';
+import { governor } from '../govern';
 import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -62,7 +64,6 @@ const canvas = $<HTMLCanvasElement>('view');
 const subs = $('subs');
 const hint = $('hint');
 const actEl = $('act');
-const dot = $('dot');
 const objEl = $('objective');
 const objText = $('objText');
 const helpEl = $('inspectHelp');
@@ -75,7 +76,8 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /* ───────────────────────────── the renderer ───────────────────────────── */
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(storyQuality().dpr);
+const quality = storyQuality();
+renderer.setPixelRatio(quality.dpr);
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
@@ -86,12 +88,29 @@ const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.03, 60);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
+/** the noise's lattice worked out once: the card blends the eight corners itself (it was eight hashes, forty for an fbm, a pixel) */
+const uLattice = (() => {
+  const N = 64;
+  const d = new Uint16Array(N ** 3);
+  const fr = (v: number) => v - Math.floor(v);
+  let k = 0;
+  for (let z = 0; z < N; z++)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const [a, b, c] = [x, y, z].map((v) => fr((v < N / 2 ? v : v - N) * 0.1031));
+        const s = a * (c + 31.32) + b * (b + 31.32) + c * (a + 31.32);
+        d[k++] = THREE.DataUtils.toHalfFloat(fr((a + s + b + s) * (c + s)));
+      }
+  const t = new THREE.Data3DTexture(d, N, N, N);
+  Object.assign(t, { format: THREE.RedFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, needsUpdate: true });
+  return { value: t };
+})();
 const NOISE = /* glsl */ `
+uniform highp sampler3D uLattice;
 float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vn(vec3 p) {
   vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(h13(i), h13(i + vec3(1,0,0)), f.x), mix(h13(i + vec3(0,1,0)), h13(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(h13(i + vec3(0,0,1)), h13(i + vec3(1,0,1)), f.x), mix(h13(i + vec3(0,1,1)), h13(i + vec3(1,1,1)), f.x), f.y), f.z);
+  return texture(uLattice, (i + f + 0.5) / 64.0).r;
 }
 float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= 0.5; } return s; }
 `;
@@ -110,6 +129,7 @@ function surface(kind: keyof typeof KIND, a: string, b = a, rough = 0.85) {
   const uB = { value: new THREE.Color(b) };
   m.onBeforeCompile = (s) => {
     s.uniforms.uA = uA;
+    s.uniforms.uLattice = uLattice;
     s.uniforms.uB = uB;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying vec3 vNW;')
@@ -1151,6 +1171,7 @@ async function loadAll() {
 
 /* ───────────────────────────── the rooms' things ───────────────────────────── */
 
+let sink: ReturnType<typeof makeSink> | null = null;
 function furnish() {
   // her bedroom: a wooden bed, its head to the west wall; the steel almirah; the dresser and its mirror
   prop('Bed_sheet', -3.85, 2.0, [1, 0]);
@@ -1168,12 +1189,13 @@ function furnish() {
   // the kitchen: the counter under the north window, the cooker on it, the little fridge, a stool
   prop('Kitchen01', -3.6, -3.69, [0, 1]);
   prop('Stove01', -2.65, -3.75, [0, 1], { y: top('Kitchen01', 0.84), solid: false });
-  prop('Bathroom_Watertap', -3.05, -4.1, [0, 1], { y: 1.02, solid: false });
+  sink = makeSink(new THREE.Vector3(-3.37, top('Kitchen01', 0.84), -3.77), placed.get('Kitchen01'));
+  world.add(sink.root);
   prop('Fridge_small', -2.06, -2.1, [-1, 0]);
   prop('Chair03', -3.0, -2.3, [0, 1]);
   // the bathroom: the bath along the north wall, the commode, the mirror shelf, a towel
   prop('Bath', -0.5, -3.64, [0, 1], { s: 0.94 });
-  prop('Bathroom_Watertap', -0.5, -4.1, [0, 1], { y: 0.95, solid: false });
+  prop('Bathroom_Watertap', -0.5, -3.97, [0, 1], { y: 0.95, solid: false });
   prop('Toilet01', -1.14, -2.2, [1, 0]);
   prop('Mirror_shelf_a', 0.42, -2.6, [-1, 0], { y: 1.15, solid: false });
   prop('Towel_a', -1.47, -3.0, [1, 0], { y: 1.1, solid: false });
@@ -1562,22 +1584,22 @@ function dress(photo: THREE.Texture | null, cassetteSrc: THREE.Object3D, recorde
 
   // ── the kitchen: two cups set out, the tap that will not stop ──
   for (const [n, x] of [
-    ['Cup01', -4.35],
-    ['Cup02', -4.15],
+    ['Cup01', -4.62],
+    ['Cup02', -4.42],
   ] as const)
     prop(n, x, -3.75, [0, 1], { y: top('Kitchen01', 0.84), solid: false });
   prop('Kettle', -2.62, -3.78, [0, 1], { y: top('Stove01', 1.2), solid: false });
-  prop('Plate_stack_dirty', -3.4, -3.75, [0, 1], { y: top('Kitchen01', 0.84), solid: false });
+  prop('Plate_stack_dirty', -3.96, -3.75, [0, 1], { y: top('Kitchen01', 0.84), solid: false });
   thing({
     id: 'cups',
-    at: new THREE.Vector3(-4.25, 0.92, -3.75),
+    at: new THREE.Vector3(-4.52, 0.92, -3.75),
     r: 0.2,
     verb: () => 'LOOK AT THE CUPS',
     use: () => think('Two cups out. I only ever take down one. That one was hers.'),
   });
   thing({
     id: 'tap',
-    at: new THREE.Vector3(-3.05, 1.1, -4.0),
+    at: new THREE.Vector3(-3.37, 0.99, -3.95),
     r: 0.25,
     verb: () => (st.tap ? 'THE TAP' : 'TURN OFF THE TAP'),
     use: () => {
@@ -2480,7 +2502,6 @@ const toT = new THREE.Vector3();
 let last = now();
 let target: Thing | null = null;
 let lastTarget: Thing | null = null;
-const dotAt = { x: 0.5, y: 0.5 };
 /** what the story needs her to find: offered from further off and further to the side than the rest */
 const STORY = new Set(['keys', 'door', 'peep', 'cassette', 'deck', 'madoor', 'photo', 'switch', 'cupboard', 'briefcase', 'drawer1', 'family', 'map']);
 const cam = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
@@ -2586,8 +2607,21 @@ function collide() {
     }
 }
 
+const soften = (k: number) => {
+  renderer.setPixelRatio(Math.min(quality.dpr, Math.max(0.6, renderer.getPixelRatio() * k)));
+  composer.setPixelRatio(renderer.getPixelRatio());
+  resize();
+};
+const govern = governor('night', quality.auto, [
+  ['softer', () => soften(0.85), () => soften(1 / 0.85)],
+  ['no contact shadows', () => (gtao.enabled = false), () => (gtao.enabled = true)],
+  ['softer', () => soften(0.85), () => soften(1 / 0.85)],
+  ['no bloom', () => (bloom.enabled = false), () => (bloom.enabled = true)],
+  ['softest', () => soften(0.85), () => soften(1 / 0.85)],
+]);
 function frame() {
   requestAnimationFrame(frame);
+  if (st.phase === 'play') govern();
   tick();
 }
 function tick() {
@@ -2766,19 +2800,6 @@ function tick() {
     }
     lastTarget = target;
   }
-  // the dot goes to what the prompt is about
-  {
-    let [x, y] = [0.5, 0.5];
-    if (target) {
-      toT.copy(target.at).project(camera);
-      if (toT.z < 1) (x = THREE.MathUtils.clamp(toT.x * 0.5 + 0.5, 0.06, 0.94)), (y = THREE.MathUtils.clamp(0.5 - toT.y * 0.5, 0.08, 0.92));
-    }
-    dotAt.x += (x - dotAt.x) * (1 - Math.exp(-dt * 16));
-    dotAt.y += (y - dotAt.y) * (1 - Math.exp(-dt * 16));
-    dot.style.transform = `translate(${((dotAt.x - 0.5) * innerWidth).toFixed(1)}px, ${((dotAt.y - 0.5) * innerHeight).toFixed(1)}px)${target ? ' scale(2.2)' : ''}`;
-  }
-  dot.classList.toggle('off', !free);
-  dot.classList.toggle('hot', !!target);
   const canStand = free && !!sit && sit.up < 0 && t - sit.at > 0.8;
   // (seated, E gets her up; so does walking)
   if (canStand && key('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'KeyD')) sit!.up = t;
@@ -2898,6 +2919,21 @@ function tick() {
   // the front door's opening shows the landing: the torch's and the bulb's shadows follow the doors
   if (st.torch) torch.shadow.needsUpdate = true;
 
+  // the tap, dripping: heard when it lands
+  if (sink) {
+    if (t > st.nextDrip) {
+      st.nextDrip = t + (st.tap ? rnd(1.7, 2.8) : rnd(1.2, 2.1));
+      sink.fall(t);
+      const g = Math.max(0, 1 - Math.hypot(pl.x + 3.4, pl.z + 3.8) / 7) ** 2;
+      if (playing && audio.ctx && g > 0.01) {
+        const at = audio.ctx.currentTime + sink.FALL;
+        audio.tone(rnd(1300, 1700), 'sine', at, 0.001, 0.05 * g, 0.12, audio.buses.effects);
+        audio.burst(at, 0.02, 0.05 * g, { type: 'bandpass', f: 3200, q: 2 }, audio.buses.effects);
+      }
+    }
+    sink.tick(t, dt, st.nextDrip, st.tap);
+  }
+
   // ── sound ──
   if (playing && audio.ctx) {
     audio.setBreath(st.endAt > 0 ? null : { exertion: Math.min(1, pl.speed / HURRY) * 0.5, fear: st.fear, hiding: false, down: false, voice: 'woman' });
@@ -2907,16 +2943,7 @@ function tick() {
     sound.bed('drone', 0.05 + 0.3 * Math.max(0, st.fear - 0.35));
     const tvk = st.tv ? Math.max(0, 1 - Math.hypot(pl.x - 0.6, pl.z - 2.3) / 6) : 0;
     sound.bed('hiss', Math.max(0.12 * tvk * tvk, st.tapeAt > 0 ? 0.1 : 0));
-    // the tap, dripping; the clock... ticking (it is digital; it ticks anyway)
-    if (t > st.nextDrip) {
-      st.nextDrip = t + rnd(1.2, 2.1);
-      const g = Math.max(0, 1 - Math.hypot(pl.x + 3.0, pl.z + 4.0) / 7) ** 2;
-      if (g > 0.01) {
-        const at = audio.ctx.currentTime;
-        audio.tone(rnd(1300, 1700), 'sine', at, 0.001, 0.05 * g, 0.12, audio.buses.effects);
-        audio.burst(at, 0.02, 0.05 * g, { type: 'bandpass', f: 3200, q: 2 }, audio.buses.effects);
-      }
-    }
+    // the clock... ticking (it is digital; it ticks anyway)
     if (t > st.nextTick) {
       st.nextTick = t + 1;
       const g = Math.max(0, 1 - Math.hypot(pl.x + 4.6, pl.z - 0.8) / 4) ** 2;

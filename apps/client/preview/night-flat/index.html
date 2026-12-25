@@ -44,10 +44,6 @@
       #hint { top: auto; bottom: 4vh; }
       #act { top: 57vh; }
       #act b { display: inline-block; border: 1px solid rgba(207, 227, 228, 0.6); padding: 3px 7px; margin-right: 8px; font-weight: 500; }
-      /* a dot where she looks */
-      #dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(230, 238, 240, 0.55); z-index: 3; pointer-events: none; transition: background 0.2s; }
-      #dot.hot { box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.9); }
-      #dot.off { opacity: 0; }
       /* the objective, top left */
       #objective { position: fixed; left: 3.2vw; top: 4.5vh; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.5s; padding-left: 12px; border-left: 2px solid rgba(207, 227, 228, 0.55); text-shadow: 0 0 12px #000, 0 1px 3px #000; }
       #objective.on { opacity: 1; }
@@ -63,7 +59,6 @@
   <body>
     <!-- dev-server only: `vite build` builds index.html alone, so this page never ships -->
     <canvas id="view"></canvas>
-    <div id="dot" class="off"></div>
     <div id="subs"></div>
     <div id="hint" class="prompt">WASD / ARROWS — WALK · MOUSE — LOOK · SHIFT — HURRY · F — PHONE TORCH · E — INTERACT</div>
     <div id="act" class="prompt"></div>

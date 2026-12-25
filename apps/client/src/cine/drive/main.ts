@@ -26,7 +26,12 @@ import carUrl from '../story/road/assets/car.glb?url';
 import plan from './assets/map.json';
 import lamps from './assets/route.json';
 import routeUrl from './assets/route.glb?url';
-import { parkRoad } from './park';
+import maidan from './assets/park.json';
+import esplanadeUrl from './assets/esplanade.glb?url';
+import { fieldBump, makeField } from './field';
+import { governor } from '../govern';
+import { makeSkyline } from './skyline';
+import { makeLandmarks } from './landmarks';
 import * as VEH from './vehicles';
 import { kiosks, rubbish, shutShops, signals, type PropCtx, type Shop, type Signals } from './props';
 
@@ -64,6 +69,7 @@ const clockEl = $('clock');
 const objEl = $('objective');
 const objText = $('objText');
 const hintEl = $('hint');
+const viewEl = $<HTMLButtonElement>('viewBtn');
 
 const V2 = THREE.Vector2;
 const V3 = THREE.Vector3;
@@ -77,18 +83,10 @@ const rnd = (a = 0, b = 1) => a + (b - a) * ((seed = (seed * 16807) % 2147483647
 
 /** Blender (x east, y north) → plan (three x, three z) */
 const B = (x: number, y: number) => new V2(x, -y);
-/** the road through the Maidan, bend after bend (route_export.py's PARK) */
-const PARK = [
-  [-152.6, 24], [-152.4, 30.6], [-152.5, 37.1], [-152.8, 43.6], [-153.6, 49.9], [-155, 56], [-157, 62.1], [-159.6, 68.1], [-162.6, 73.9],
-  [-166.1, 79.3], [-170, 84], [-175.7, 89], [-182.2, 93.1], [-189.1, 96.5], [-196, 99], [-202.9, 100.5], [-209.9, 101.1], [-217, 101.1],
-  [-224, 101], [-231.1, 100.5], [-238.2, 99.4], [-245.2, 98.6], [-252, 99], [-258.7, 100.7], [-265.4, 103.3], [-271.7, 106.8], [-277, 111],
-  [-281.5, 116.3], [-285.4, 122.6], [-288.4, 129.3], [-290, 136], [-290.2, 142.8], [-289.2, 150], [-287.1, 156.9], [-284, 163], [-279.6, 168.2],
-  [-274, 172.8], [-267.9, 176.7], [-262, 180], [-254.5, 182.7], [-247, 184.4], [-240, 187], [-233.3, 191.4], [-227, 196.8], [-222, 203],
-  [-219.4, 210.2], [-218.1, 218.2], [-216, 226], [-213.2, 231.5], [-209.9, 237], [-206.4, 242.2], [-203, 247], [-198.8, 251.7], [-194.6, 255.7],
-  [-190, 262], [-187.5, 266.8], [-184.8, 272.6], [-182.1, 278.9], [-179.3, 285.5], [-176.6, 292], [-174, 298], [-171.1, 304.8], [-168.4, 311.7],
-  [-165.7, 318.3], [-163, 324.4], [-160, 330], [-156.1, 336.3], [-152.2, 341.9], [-147.9, 346.6], [-143, 350], [-137.3, 351.8], [-131.1, 352.3],
-  [-124.5, 351.9], [-118, 351], [-111.7, 349.4], [-105.4, 347], [-98.9, 344.2], [-92, 341.5],
-];
+/** the way over the Maidan's grass (shared with route_export.py): south towards the city's lights, round, up past Shaheed Minar, out at Esplanade */
+const PARK = maidan.way;
+/** the field itself: no road, no kerb, no cars in here */
+const FIELD = (maidan.field as [number, number][]).map(([x, y]) => B(x, y));
 // (OSM centrelines) Sudder Street west → Chowringhee north (the east carriageway) past the shut mouth of Lindsay
 // Street → left, round through the Maidan → Esplanade, S. N. Banerjee Road east → Bertram Street south → Lindsay
 // Street east → in front of the clock tower
@@ -121,8 +119,8 @@ type Turn = { s: number; dir: 1 | -1; text: string; closed?: boolean; /** the ro
 const TURNS: Turn[] = [
   { s: RS[7] + 4, dir: 1, text: 'Turn right onto Chowringhee Road' },
   { s: RS[12], dir: 1, text: 'Turn right onto Lindsay Street', closed: true },
-  { s: RS[PARK_IN + 3], dir: -1, text: 'Bear left, into the Maidan', bend: true },
-  { s: RS[PARK_OUT + 1], dir: 1, text: 'Right, onto S. N. Banerjee Road' },
+  { s: RS[PARK_IN + 3], dir: -1, text: 'Bear left, off the road, into the Maidan', bend: true },
+  { s: RS[PARK_OUT + 1], dir: 1, text: 'Out at Esplanade, onto S. N. Banerjee Road', bend: true },
   { s: RS[BERTRAM], dir: 1, text: 'Turn right onto Bertram Street' },
   { s: RS[LINDSAY], dir: -1, text: 'Turn left onto Lindsay Street' },
 ];
@@ -172,7 +170,8 @@ const fwd = (yaw: number, out = new V2()) => out.set(Math.sin(yaw), Math.cos(yaw
 /* ───────────────────────────── walls (the district's footprints) ───────────────────────────── */
 
 type Poly = { p: THREE.Vector2[]; x0: number; x1: number; z0: number; z1: number };
-const polys: Poly[] = (plan.blds as number[][][]).map((ring) => {
+const inField = (p: THREE.Vector2) => inside(p, FIELD);
+const polys: Poly[] = (plan.blds as number[][][]).filter((ring) => !inField(B(ring[0][0], ring[0][1]))).map((ring) => {
   const p = ring.map(([x, y]) => B(x, y));
   return { p, x0: Math.min(...p.map((v) => v.x)), x1: Math.max(...p.map((v) => v.x)), z0: Math.min(...p.map((v) => v.y)), z1: Math.max(...p.map((v) => v.y)) };
 });
@@ -308,10 +307,10 @@ function railPush(p: THREE.Vector2, r: number) {
 /** what each graphics level draws (Settings; Auto picks by the device, then trims the resolution to keep it smooth) */
 const quality = storyQuality();
 const Q = {
-  low: { tex: 512, aniso: 2, lights: 2, mist: 160, litter: 0.45, bloom: false, smaa: false, taps: 4, mirror: 0, every: 1, shadow: 0 },
-  medium: { tex: 1024, aniso: 4, lights: 3, mist: 280, litter: 0.8, bloom: true, smaa: true, taps: 6, mirror: 0.3, every: 2, shadow: 0 },
-  high: { tex: 1024, aniso: 8, lights: 5, mist: 420, litter: 1, bloom: true, smaa: true, taps: 8, mirror: 0.45, every: 1, shadow: 1024 },
-  ultra: { tex: 2048, aniso: 16, lights: 7, mist: 420, litter: 1, bloom: true, smaa: true, taps: 12, mirror: 0.75, every: 1, shadow: 2048 },
+  low: { tex: 512, blades: 5000, aniso: 2, lights: 2, mist: 160, litter: 0.45, bloom: false, smaa: false, taps: 4, mirror: 0, every: 1, shadow: 0 },
+  medium: { tex: 1024, blades: 13000, aniso: 4, lights: 3, mist: 280, litter: 0.8, bloom: true, smaa: true, taps: 6, mirror: 0.3, every: 2, shadow: 0 },
+  high: { tex: 1024, blades: 26000, aniso: 8, lights: 5, mist: 420, litter: 1, bloom: true, smaa: true, taps: 8, mirror: 0.45, every: 1, shadow: 1024 },
+  ultra: { tex: 2048, blades: 42000, aniso: 16, lights: 7, mist: 420, litter: 1, bloom: true, smaa: true, taps: 12, mirror: 0.75, every: 1, shadow: 2048 },
 }[quality.grade];
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -326,7 +325,11 @@ const FOG_D = 0.029;
 scene.background = FOG;
 const fogD = new THREE.FogExp2(FOG, FOG_D);
 scene.fog = fogD;
-const fogAt = (d: number) => Math.exp(-((FOG_D * d) ** 2));
+const fogAt = (d: number) => Math.exp(-((fogD.density * d) ** 2));
+/** where the mist is thin and the eye goes further: 1 out on the Maidan and at the Esplanade crossing */
+const CROSSING = B(-112, 350);
+let open = 0;
+const uFogD = { value: FOG_D };
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.14;
@@ -1138,6 +1141,8 @@ const car = {
   by: 0, // the body's bounce over the potholes
   bv: 0,
   hf: 0, // how high a hump lifts the front axle, the rear
+  gf: 0, // and the field's hollows, the same
+  gr: 0,
   hr: 0,
   rough: 0, // how broken the road under it is (0..1)
   wheels: [] as THREE.Object3D[],
@@ -1156,7 +1161,7 @@ const beamMat = new THREE.ShaderMaterial({
   vertexShader:
     'varying vec2 vUv; varying float vY; varying float vFace; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vY = wp.y; vec3 n = normalize(mat3(modelMatrix) * normal); vFace = abs(dot(n, normalize(cameraPosition - wp.xyz))); gl_Position = projectionMatrix * viewMatrix * wp; }',
   fragmentShader:
-    'uniform float uK; uniform vec3 uC; varying vec2 vUv; varying float vY; varying float vFace; void main(){ float a = pow(vUv.y, 2.4) * smoothstep(1.0, 0.9, vUv.y) * 0.18 * uK * vFace * vFace * smoothstep(0.0, 0.6, vY); gl_FragColor = vec4(uC * a, a); }',
+    'uniform float uK; uniform vec3 uC; varying vec2 vUv; varying float vY; varying float vFace; void main(){ float a = pow(clamp(vUv.y, 0.0, 1.0), 2.4) * smoothstep(1.0, 0.9, vUv.y) * 0.18 * uK * vFace * vFace * smoothstep(0.0, 0.6, vY); gl_FragColor = vec4(uC * a, a); }',
 });
 const heads: { l: THREE.SpotLight; k: number }[] = [];
 function headlamps(parent: THREE.Object3D, xs: number[], y: number, z: number, intensity: number, beamLen: number) {
@@ -1352,16 +1357,12 @@ function spawnTraffic() {
   const taxi = VEH.taxi(big).root;
   const amb = VEH.ambassador(big).root;
   const pad = VEH.padmini(big).root;
-  // three moving: a yellow taxi down Sudder towards them, a taxi crawling up Chowringhee to get past,
-  // an old Padmini coming the other way through the Maidan, a taxi past Esplanade
+  // two on the move in the whole city: a yellow taxi down Sudder towards them, another past Esplanade
   traffic.push(makeVeh(taxi, 230, -1, -1, 8.5));
-  traffic.push(makeVeh(taxi, RS[8] + 70, 1, 1, 5.5));
-  traffic.push(makeVeh(pad, RS[PARK_IN] + 330, -1, -1, 7.5));
   traffic.push(makeVeh(taxi, RS[BERTRAM] - 20, -1, -1, 8));
   // parked for the night at the kerbs (some of them half across the car's lane: steer round)
   const P: [number, 1 | -1, THREE.Object3D][] = [
-    [96, 1, taxi], [292, -1, pad], [RS[10] + 8, 1, taxi], [RS[PARK_OUT] + 74, 1, amb], [RS[BERTRAM] + 60, -1, taxi], [RS[BERTRAM] + 168, 1, taxi], [RS[LINDSAY + 1] + 12, -1, taxi],
-    [RS[PARK_IN] + 215, -1, amb], // broken down in the Maidan, nobody in it
+    [96, 1, taxi], [298, -1, VEH.auto()], [RS[PARK_OUT] + 74, 1, amb], [RS[BERTRAM] + 110, -1, pad], [RS[LINDSAY + 1] + 12, -1, taxi],
   ];
   const park = (v: Veh, off: number) => {
     v.yaw += off;
@@ -1370,11 +1371,6 @@ function spawnTraffic() {
     else traffic.push(v), still.add(v.root);
   };
   for (const [s, side, src] of P) park(makeVeh(src, s, 1, kerbSide(s, side), 0, true), rnd(-0.06, 0.06));
-  // and more of the night's sleepers: a rank of taxis, the shared autos, a private Ambassador nobody has moved
-  const more: [number, 1 | -1, THREE.Object3D][] = [
-    [102, 1, taxi], [160, -1, amb], [298, -1, VEH.auto()], [RS[10] + 14, 1, amb], [RS[PARK_OUT] + 48, -1, VEH.auto()], [RS[BERTRAM] + 110, -1, amb], [RS[BERTRAM] + 236, -1, pad], [RS[LINDSAY] + 26, 1, VEH.auto()], [RS[LINDSAY + 1] + 18, -1, taxi],
-  ];
-  more.forEach(([s, side, src], i) => park(makeVeh(src, s, 1, kerbSide(s, side), 0, true), [0.03, -0.05, 0.12, 0.02, -0.1, 0.04, -0.03, 0.15, 0.02][i]));
 }
 
 /* ───────────────────────────── the street ───────────────────────────── */
@@ -1402,8 +1398,8 @@ function lampK(l: Lamp) {
 const SIGHT = {
   g1: 200, // Sudder Street: under a dead lamp on the left pavement
   g2: RS[8] + 30, // Chowringhee: across the road in the headlamps
-  pace: RS[PARK_IN] + 135, // the Maidan: among the trees, keeping pace
-  glass: RS[PARK_IN] + 262, // deeper in: in the road, and nearer each time the lamps fail
+  pace: RS[PARK_IN] + 350, // the Maidan: out on the grass, keeping pace
+  glass: RS[PARK_IN] + 520, // deeper in: in front of them, and nearer each time the lamps fail
   g3: RS[BERTRAM] - 5, // the corner of Bertram Street, waiting
   g4: RLEN - 2, // under the clock
 };
@@ -1477,17 +1473,8 @@ const humps: Hump[] = [];
 /** the speed breakers on the side streets, the tram's two tracks up Chowringhee */
 function roadworks() {
   const ctx = { scene, sideAt, routeDir, halfAt: (s: number) => roadAt(s).half };
-  humps.push(...speedBumps(ctx, [44, 138, 244, 338, RS[PARK_IN] + 262, RS[BERTRAM] + 40, RS[BERTRAM] + 142, RS[BERTRAM] + 262, RS[LINDSAY + 1] + 18]));
+  humps.push(...speedBumps(ctx, [44, 138, 244, 338, RS[BERTRAM] + 40, RS[BERTRAM] + 142, RS[BERTRAM] + 262, RS[LINDSAY + 1] + 18]));
   tramTracks(ctx, RS[7] + 12, RS[14], [-1.75, 1.75]);
-  parkRoad({
-    ...ctx,
-    s0: RS[PARK_IN] - 6,
-    s1: RS[PARK_OUT] + 6,
-    open: (p) => nearOtherRoad(p, ['Dufferin Road', '']) < 2.5,
-    addRail,
-    weather,
-    grass: leafMaterial(grassTex, 0.04),
-  });
 }
 
 function dressStreet() {
@@ -1499,8 +1486,11 @@ function dressStreet() {
       if (rnd() > 0.3) addLamp(new V3(x, y, z), rnd() < 0.45 ? SODIUM : rnd() < 0.25 ? WARM : WHITE);
     }
 
+  // the tall mast over the Esplanade crossing
+  addLamp(new V3(-121, 28.6, -374), WHITE);
+
   // lamp posts: swan necks on the side streets, tridents on Chowringhee; sodium or white, some dead, one dying
-  type Post = { p: THREE.Vector2; yaw: number; trident: boolean; arm: THREE.Vector2; dead?: boolean };
+  type Post = { p: THREE.Vector2; yaw: number; trident: boolean; arm: THREE.Vector2 };
   const posts: Post[] = [];
   const special = [
     { s: SIGHT.g1, lat: 1, on: false }, // the dead one over her
@@ -1508,7 +1498,8 @@ function dressStreet() {
   ];
   for (const road of ROADS)
     for (const side of [-1, 1] as const)
-      for (let s = RS[road.from] + 10 + (side > 0 ? 0 : 15); s < RS[road.to] - 6; s += road.park ? rnd(44, 60) : rnd(26, 34)) {
+      for (let s = RS[road.from] + 10 + (side > 0 ? 0 : 15); s < RS[road.to] - 6; s += rnd(26, 34)) {
+        if (road.park) break; // (not a lamp out on the grass)
         if (special.some((q) => Math.abs(q.s - s) < 12 && q.lat === side)) continue;
         const d = routeDir(s, new V2(), 1.5);
         const n = leftOf(d).multiplyScalar(side);
@@ -1516,7 +1507,7 @@ function dressStreet() {
         if (nearOtherRoad(at, road.names) < 3 || wallPush(at, 0.4)) continue;
         if (district.some((b) => Math.hypot(b.x - at.x, b.z - at.y) < 11)) continue;
         if (at.distanceTo(mouth.p) < 14) continue;
-        posts.push({ p: at, yaw: Math.atan2(n.y, -n.x), trident: road.oneWay, arm: n.clone().negate(), dead: road.park });
+        posts.push({ p: at, yaw: Math.atan2(n.y, -n.x), trident: road.oneWay, arm: n.clone().negate() });
       }
   for (const q of special) {
     const road = roadAt(q.s);
@@ -1529,7 +1520,7 @@ function dressStreet() {
   let dying = 0;
   for (const q of posts.slice(0, posts.length - special.length)) {
     const warm = q.trident ? rnd() < 0.5 : rnd() < 0.65;
-    const on = rnd() > 0.15 && !q.dead; // (not one of the Maidan's is burning tonight)
+    const on = rnd() > 0.15;
     const flick: 0 | 1 = on && !warm && dying < 2 && rnd() < 0.08 ? 1 : 0;
     if (flick) dying++;
     const c = flick ? TUBE : warm ? SODIUM : WHITE;
@@ -1582,34 +1573,36 @@ function dressStreet() {
   street.halo = new THREE.Points(halo, new THREE.PointsMaterial({ map: blob, size: 3.6, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(street.halo);
   const coneM = new THREE.ShaderMaterial({
+    uniforms: { uFogD },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
-      varying float vA; varying vec3 vC;
+      varying float vA; varying vec3 vC; uniform float uFogD;
       void main(){
         vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
         vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * normal);
         float face = abs(dot(n, normalize(cameraPosition - wp.xyz)));
         float down = -position.y;
         float d = distance(cameraPosition, wp.xyz);
-        vA = face * face * (1.0 - down) * exp(-pow(${FOG_D} * d * 0.85, 2.0));
+        vA = face * face * (1.0 - down) * exp(-pow(uFogD * d * 0.85, 2.0));
         vC = instanceColor;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: 'varying float vA; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * vA * 0.05, 1.0); }',
   });
   const poolM = new THREE.ShaderMaterial({
+    uniforms: { uFogD },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     vertexShader: /* glsl */ `
-      varying vec2 vUv; varying vec3 vC; varying float vF;
+      varying vec2 vUv; varying vec3 vC; varying float vF; uniform float uFogD;
       void main(){ vUv = uv; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vC = instanceColor;
-        vF = exp(-pow(${FOG_D} * distance(cameraPosition, wp.xyz), 2.0)); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        vF = exp(-pow(uFogD * distance(cameraPosition, wp.xyz), 2.0)); gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: 'varying vec2 vUv; varying vec3 vC; varying float vF; void main(){ float r = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.2); gl_FragColor = vec4(vC * a * 0.09 * vF, 1.0); }',
   });
   const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 18, 1, true).translate(0, -0.5, 0), coneM, all.length);
@@ -1829,7 +1822,7 @@ function trees() {
   const kinds = [treeGeo(), treeGeo(), treeGeo()];
   const at: THREE.Matrix4[][] = [[], [], []];
   const m4 = new THREE.Matrix4();
-  for (const road of ROADS)
+  for (const road of ROADS.filter((q) => !q.park))
     for (const side of [-1, 1] as const)
       for (let s = RS[road.from] + 6 + rnd(0, 8); s < RS[road.to] - 4; s += rnd(9, 19)) {
         const n = leftOf(routeDir(s, new V2(), 1.5)).multiplyScalar(side);
@@ -1925,7 +1918,7 @@ function groundClutter() {
   const holeItems: { m: THREE.Matrix4; cell: number }[] = [];
   for (let s = 26; s < RLEN - 20; ) {
     const road = roadAt(s);
-    if (!near(s)) {
+    if (!near(s) && !road.park) {
       // mostly in the lanes, where the wheels go
       const lat = (rnd() < 0.7 ? 1 : -1) * rnd(0.4, road.half - 1.1);
       const p = sideAt(s, lat);
@@ -1949,13 +1942,13 @@ function groundClutter() {
     bits.push({ m: new THREE.Matrix4().compose(new V3(p.x, y, p.y), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), rnd(0, 6.28)), new V3(size, 1, size)), cell });
   const leafCell = () => (rnd() < 0.7 ? Math.floor(rnd(0, 6)) : 15);
   const junkCell = () => [6, 7, 8, 9, 10, 11, 12, 13, 14][Math.floor(rnd(0, 9))];
-  for (const road of ROADS)
+  for (const road of ROADS.filter((q) => !q.park))
     for (let s = RS[road.from] + 2; s < RS[road.to] - 2; s += 0.6) {
       for (const side of [-1, 1]) {
         // the gutters fill in drifts
         const drift = 0.5 + 0.5 * Math.sin(s * 0.13 + side * 2) * Math.sin(s * 0.051 + side);
         if (rnd() < 0.55 * drift) put(sideAt(s, side * (road.half - rnd(0.12, 0.7))), 0.014 + rnd(0, 0.004), rnd(0.12, 0.26), leafCell());
-        if (rnd() < (road.park ? 0.02 : 0.12) * drift) put(sideAt(s, side * (road.half - rnd(0.15, 0.8))), 0.016, rnd(0.18, 0.34), junkCell());
+        if (rnd() < 0.12 * drift) put(sideAt(s, side * (road.half - rnd(0.15, 0.8))), 0.016, rnd(0.18, 0.34), junkCell());
       }
       // and the wind has scattered some across the road
       if (rnd() < 0.18) put(sideAt(s, rnd(-road.half, road.half)), 0.015, rnd(0.1, 0.2), leafCell());
@@ -1969,12 +1962,13 @@ function groundClutter() {
   // (lit from above like the ground it grows out of, not like a wall)
   weedG.getAttribute('normal').array.forEach((_, i, a) => ((a as Float32Array)[i] = i % 3 === 1 ? 1 : 0));
   const weeds: THREE.Matrix4[] = [];
-  for (const road of ROADS)
+  for (const road of ROADS.filter((q) => !q.park))
     for (const side of [-1, 1])
       for (let s = RS[road.from] + 3; s < RS[road.to] - 3; s += rnd(0.8, 4.5)) {
         if (Math.sin(s * 0.09 + side) < -0.3) continue;
         const p = sideAt(s, side * (road.half + rnd(-0.05, 0.4)));
         const sc = rnd(0.25, 0.65);
+        if (nearOtherRoad(p, road.names) < 2) continue; // (no kerb across a junction)
         weeds.push(new THREE.Matrix4().compose(new V3(p.x, 0, p.y), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), rnd(0, 6.28)), new V3(sc, sc * rnd(0.8, 1.4), sc)));
       }
   const im = new THREE.InstancedMesh(weedG, leafMaterial(grassTex, 0.04), weeds.length);
@@ -2171,13 +2165,13 @@ const mist = (() => {
   const m = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uColor: { value: new THREE.Color('#8496a0') }, uScale: { value: 400 } },
+    uniforms: { uColor: { value: new THREE.Color('#8496a0') }, uScale: { value: 400 }, uK: { value: 1 } },
     vertexShader: `uniform float uScale; varying float vA;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z;
         vA = smoothstep(2.5, 9.0, d) * (1.0 - smoothstep(45.0, 80.0, d));
         gl_PointSize = 13.0 * uScale / max(d, 0.1); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uColor; varying float vA;
-      void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = 1.0 - smoothstep(0.0, 1.0, r); a = a * a * 0.1 * vA;
+    fragmentShader: `uniform vec3 uColor; uniform float uK; varying float vA;
+      void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = 1.0 - smoothstep(0.0, 1.0, r); a = a * a * 0.1 * vA * uK;
         if (a < 0.002) discard; gl_FragColor = vec4(uColor, a); }`,
   });
   const pts = new THREE.Points(g, m);
@@ -2196,7 +2190,6 @@ const ghost = {
   fadeK: 2,
   now: '' as '' | 'g1' | 'g2' | 'pace' | 'glass' | 'g3' | 'g4' | 'back',
   step: 0,
-  beat: 0,
   done: new Set<string>(),
   p: new V2(),
   t: 0,
@@ -2213,6 +2206,7 @@ function showGhost(id: typeof ghost.now, p: THREE.Vector2, yaw: number) {
   ghost.root.rotation.y = yaw;
   woman.st.reach = 0;
   woman.st.mouth = 0;
+  woman.st.cut = -9;
   ghost.root.visible = true;
   ghost.want = 1;
   ghost.t = 0;
@@ -2237,9 +2231,9 @@ function haunt(dt: number) {
   woman.st.look.copy(camera.position);
   const prog = st.prog;
   if (st.phase !== 'drive' && st.phase !== 'arrive') return;
-  // she comes apart as the car reaches her
-  const gone = (k = 1) => {
-    if (ghost.want) woman.burst(), her.gone(k);
+  // she comes apart as the car reaches her, without a sound
+  const gone = () => {
+    if (ghost.want) woman.burst();
     hideGhost(5);
     ghost.now = '';
   };
@@ -2256,7 +2250,7 @@ function haunt(dt: number) {
       // the lamp over her dies and catches as she goes
       const l = lampList.find((l) => Math.hypot(l.p.x - ghost.p.x, l.p.z - ghost.p.y) < 9 && l.on);
       if (l) l.dimUntil = T + 0.9;
-      gone(0.7);
+      gone();
       if (said.has('dv_k_alone')) cue(1.2, () => talk('dv_a_who', 'dv_k_noone'));
     }
   }
@@ -2281,7 +2275,7 @@ function haunt(dt: number) {
       st.shake = Math.max(st.shake, 0.35);
     }
   }
-  // 3: in the Maidan, off among the trees on Aditi's side, keeping pace with the car
+  // 3: in the Maidan, out on the open grass on Aditi's side, keeping pace with the car
   if (!ghost.done.has('pace') && prog > SIGHT.pace) {
     showGhost('pace', sideAt(prog + 20, 7.6), 0);
     her.seen(0.8);
@@ -2295,7 +2289,7 @@ function haunt(dt: number) {
     ghost.p.copy(sideAt(s, 7.6 - 2.2 * smooth01(ghost.t / 5)));
     ghost.root.position.set(ghost.p.x, 0.12, ghost.p.y);
     ghost.root.rotation.y = yawOf(routeDir(s));
-    if (ghost.t > 6.5 || prog > SIGHT.glass - 60) gone(0.8);
+    if (ghost.t > 6.5 || prog > SIGHT.glass - 60) gone();
   }
   // 4: further in, where there is no light at all: she stands in the road. The headlamps fail, and she is nearer.
   // They fail again. The last time she is at the glass
@@ -2311,10 +2305,7 @@ function haunt(dt: number) {
     const FAR = [40, 27, 16, 8];
     const last = ghost.t > DARK[3];
     const n = DARK.filter((d) => ghost.t > d + 0.1).length;
-    if (n > ghost.step) {
-      ghost.step = n;
-      if (n < 4) her.heart(1 + n * 0.3);
-    }
+    if (n > ghost.step) ghost.step = n;
     headK = last ? (ghost.t < DARK[3] + 0.42 ? 0 : 1) : DARK.some((d) => ghost.t > d && ghost.t < d + 0.2) ? 0 : Math.random() < 0.08 ? 0.5 : 1;
     const f = fwd(car.yaw, new V2());
     if (last && ghost.t > DARK[3] + 0.42) {
@@ -2329,17 +2320,18 @@ function haunt(dt: number) {
       const u = ghost.t - DARK[3] - 0.42;
       const inside = view && !st.look;
       // over the bonnet, coming to the glass; from outside, up over the car's roof into the lens
-      if (inside) ghost.p.copy(car.p).addScaledVector(f, 2.05 - 0.8 * smooth01(u / 0.5));
-      else ghost.p.set(camera.position.x, camera.position.z).addScaledVector(f, (st.look ? -1 : 1) * (2.6 - 1.1 * smooth01(u / 0.4)));
-      ghost.root.position.set(ghost.p.x, inside ? -0.36 : camera.position.y - 1.6, ghost.p.y);
+      if (inside) ghost.p.copy(car.p).addScaledVector(f, 2.05 - 0.86 * smooth01(u / 0.45));
+      else ghost.p.set(camera.position.x, camera.position.z).addScaledVector(f, (st.look ? -1 : 1) * (2.6 - 1.62 * smooth01(u / 0.45)));
+      ghost.root.position.set(ghost.p.x, inside ? -0.2 : camera.position.y - 1.6, ghost.p.y);
       if (view === 2) ghost.root.position.x -= Math.cos(car.yaw) * 0.2, (ghost.root.position.z += Math.sin(car.yaw) * 0.2);
       ghost.root.rotation.y = car.yaw + (st.look ? 0 : Math.PI);
       ghost.a = 1;
       woman.st.mouth = 1;
       woman.st.reach = 1;
+      woman.st.cut = inside ? 1.09 : -9;
       if (u > 0.75) {
         headK = 1;
-        gone(0.6);
+        gone();
         woman.st.reach = 0;
         cue(1.5, () => (her.roof(), (st.shake = Math.max(st.shake, 0.5))));
         cue(3.2, () => talkNow('dv_k_stare'));
@@ -2360,7 +2352,7 @@ function haunt(dt: number) {
     showGhost('g3', p, yawOf(routeDir(RS[BERTRAM] + 10)));
   }
   if (ghost.now === 'g3' && (dist < 8.5 || prog > SIGHT.g3 + 1)) {
-    gone(0.7);
+    gone();
     cue(0.8, () => talk('dv_a_quiet', 'dv_k_sleep', 'dv_a_seeing', 'dv_k_road'));
   }
   // between them: looking back (C), she is in the road behind the car, once
@@ -2403,10 +2395,6 @@ function haunt(dt: number) {
   }
   if (ghost.now && ghost.now !== 'back' && ghost.a > 0.3 && dist < 40) {
     st.fear = Math.max(st.fear, 0.6);
-    if (T > ghost.beat && ghost.now !== 'glass') {
-      ghost.beat = T + lerp(0.62, 1, clamp(dist / 40, 0, 1));
-      her.heart(clamp(1.2 - dist / 40, 0.2, 1));
-    }
   }
 }
 
@@ -2475,7 +2463,9 @@ const planCanvas = (() => {
     x.lineWidth = Math.max(3, r.w * PX);
     x.stroke();
   }
-  for (const b of plan.blds as number[][][]) poly(b, '#1b252a', '#2a383e');
+  // the Maidan as it is tonight: grass from edge to edge
+  poly(maidan.field, '#16271f');
+  for (const b of plan.blds as number[][][]) if (!inField(B(b[0][0], b[0][1]))) poly(b, '#1b252a', '#2a383e');
   planPolyFn = (ring) => poly(ring, '#1b252a', '#2a383e');
   return c;
 })();
@@ -2629,6 +2619,10 @@ const sky = (() => {
   const at = new V3(TOWER.x - away.y * 2.7, 23.2, TOWER.y + away.x * 2.7);
   return makeSky({ scene, fog: FOG, hemi, light: moon, moon: at.sub(eye), gentle: loadSettings().reducedFlashing, detail: { low: 3, medium: 4, high: 5, ultra: 6 }[quality.grade], thunder });
 })();
+
+const skyline = makeSkyline(scene, FOG);
+let field: ReturnType<typeof makeField>;
+let marks: ReturnType<typeof makeLandmarks>;
 
 /* ───────────────────────────── words ───────────────────────────── */
 
@@ -2804,18 +2798,19 @@ function drive(dt: number) {
   const thr = auto ? 0 : key('KeyW', 'ArrowUp') ? 1 : 0;
   const brk = auto ? 1 : key('KeyS', 'ArrowDown') ? 1 : 0;
   const hb = !auto && key('Space');
+  const grass = inField(car.p);
   const steerIn = auto ? 0 : (key('KeyA', 'ArrowLeft') ? 1 : 0) - (key('KeyD', 'ArrowRight') ? 1 : 0);
   fwd(car.yaw, _f);
   let vf = car.vel.dot(_f);
   _l.copy(car.vel).addScaledVector(_f, -vf);
   const a0 = vf;
-  if (thr) vf += vf < -0.3 ? 16 * dt : 6.4 * (1 - Math.max(0, vf) / VMAX) * dt;
+  if (thr) vf += vf < -0.3 ? 16 * dt : 6.4 * (1 - Math.max(0, vf) / (grass ? VMAX * 0.84 : VMAX)) * dt;
   if (brk) vf = vf > 0.3 ? vf - (auto ? 7 : 15) * dt : Math.max(vf - 4.5 * dt, auto ? 0 : -6);
   if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 1.1 * dt);
   vf -= vf * 0.04 * dt;
   if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * dt);
   // the road is wet: the tail lets go a little more than it would dry
-  _l.multiplyScalar(Math.exp(-(hb ? 1.1 : 6.5) * dt));
+  _l.multiplyScalar(Math.exp(-(hb ? 1.1 : grass ? 4 : 6.5) * dt));
   const maxSteer = lerp(0.62, 0.15, clamp(Math.abs(vf) / 24, 0, 1));
   car.steer = damp(car.steer, steerIn * maxSteer, 7, dt);
   const yaw0 = car.yaw;
@@ -2902,13 +2897,16 @@ function drive(dt: number) {
     car.hr = hr;
   }
   // broken stretches: the odd jolt through the wheels (and a knock you hear)
-  car.rough = damp(car.rough, roughAt(car.p), 3, dt);
+  car.rough = damp(car.rough, grass ? 0.62 : roughAt(car.p), 3, dt);
   const sk = clamp(Math.abs(vf) / 10, 0, 1);
   if (car.rough > 0.45 && Math.random() < dt * 2.2 * sk * car.rough) {
     car.bv -= (0.25 + 0.35 * Math.random()) * sk;
     car.pitch += (Math.random() - 0.5) * 0.012 * sk;
     if (sk > 0.5 && Math.random() < 0.4) thud(0.2 * sk);
   }
+  // the field: each axle rides its own hollows
+  car.gf = damp(car.gf, grass ? fieldBump(car.p.x + _f.x * 1.25, car.p.y + _f.y * 1.25) : 0, 14, dt);
+  car.gr = damp(car.gr, grass ? fieldBump(car.p.x - _f.x * 1.2, car.p.y - _f.y * 1.2) : 0, 14, dt);
   // the map's edge
   car.p.x = clamp(car.p.x, BX0 + 5, BX1 - 5);
   car.p.y = clamp(car.p.y, -BY1 + 5, -BY0 - 5);
@@ -2949,8 +2947,13 @@ let camInit = false;
 let view: 0 | 1 | 2 = 0;
 let viewWas = 0;
 let bounce = 0;
+const VIEWS = ['THIRD PERSON', 'INSIDE THE CAR', 'FIRST PERSON'];
+const viewName = viewEl.querySelector('b')!;
+// (not kept in focus: SPACE is the handbrake, not a click)
+viewEl.addEventListener('click', () => (viewEl.blur(), st.phase === 'drive' && nextView()));
 function nextView() {
   view = ((view + 1) % 3) as 0 | 1 | 2;
+  viewName.textContent = VIEWS[view];
   void fetchPeople();
 }
 /** the two of them for the seats, and their shaders made ready before anyone looks in */
@@ -2974,7 +2977,7 @@ function tick(dt: number) {
   drive(dt);
   const here = project(car.p);
   st.off = here.d;
-  if (here.d < 25) st.prog = Math.max(st.prog, Math.min(here.s, st.prog + 30));
+  if (here.d < (routePark(here.s) ? 45 : 25)) st.prog = Math.max(st.prog, Math.min(here.s, st.prog + 30));
   // traffic
   for (const v of traffic) {
     if (v.parked) continue;
@@ -2982,6 +2985,8 @@ function tick(dt: number) {
     const rel = new V2().copy(car.p).sub(v.p);
     const ahead = rel.dot(vf2);
     let want = ahead > 0 && ahead < 15 && Math.abs(rel.cross(vf2)) < 2.6 ? 0 : v.vmax;
+    // nothing drives on the grass: what comes down S. N. Banerjee Road waits at the crossing
+    if (v.s < RS[PARK_OUT] + 34 && v.s > RS[PARK_IN]) want = 0;
     // queue behind the car in front in its own lane; ease out round a parked one
     let swerve = 0;
     for (const u of traffic) {
@@ -2996,20 +3001,12 @@ function tick(dt: number) {
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = damp(v.v, v.stopT > 0 ? 0 : want, want < v.v ? 5 : 1.2, dt);
     v.s += v.dir * v.v * dt;
-    // round again: out of sight behind, back in the mist ahead (never the wrong way up Chowringhee)
-    if (v.s - st.prog < -60 || v.s < 3 || v.s > RLEN - 3 || (v.dir < 0 && roadAt(v.s).oneWay)) {
-      let s = st.prog + rnd(120, 190);
-      for (let k = 0; k < 6 && v.dir < 0 && roadAt(clamp(s, 10, RLEN - 10)).oneWay; k++) s += 40;
-      // near the market there is no road left in the mist to come back on: gone for the night (clamping it
-      // to the end put it in plain sight, a taxi out of nowhere at the gate)
-      if (s > RLEN - 40) {
-        v.root.visible = false;
-        v.parked = true;
-        v.p.set(1e5, 1e5); // and out of the way of the car
-        continue;
-      }
-      v.s = s;
-      v.v = v.vmax;
+    // out of sight behind them, and gone for the night: each is met once (and the city is emptier for it)
+    if (v.s - st.prog < -60 || v.s < 3) {
+      v.root.visible = false;
+      v.parked = true;
+      v.p.set(1e5, 1e5); // and out of the way of the car
+      continue;
     }
     placeVeh(v);
     for (const w of v.wheels) w.rotation.x += (v.v * dt) / 0.33;
@@ -3017,8 +3014,8 @@ function tick(dt: number) {
   haunt(dt);
   // the car on the road
   fwd(car.yaw, _f);
-  car.root.position.set(car.p.x, 0, car.p.y);
-  car.root.rotation.y = car.yaw;
+  car.root.position.set(car.p.x, (car.gf + car.gr) / 2, car.p.y);
+  car.root.rotation.set(-Math.atan2(car.gf - car.gr, 2.45), car.yaw, 0, 'YXZ');
   // the body trembles on the road surface: always a little at speed, more on the broken stretches
   const vib = clamp(Math.abs(car.vf) / 9, 0, 1) * (0.35 + 0.9 * car.rough);
   const buzz = Math.sin(car.d * 9.1) * Math.sin(car.d * 3.7 + 1.3) + (Math.random() - 0.5) * 0.6;
@@ -3103,13 +3100,13 @@ function tick(dt: number) {
     const to = (i: number) => TURNS[i].s - st.prog;
     if (st.reroute >= 0 && T - st.reroute > 3 && to(2) < 60) objective('Drive Aditi to Hogg Market');
     if (st.prog > RS[PARK_IN] + 26) talk('dv_k_dark');
-    if (st.prog > RS[PARK_IN] + 96) talk('dv_a_bend');
+    if (st.reroute >= 0 && to(2) < 42 && to(2) > 0) talk('dv_a_bend');
     if (to(3) < 55 && to(3) > 0) talk('dv_a_espl');
     if (to(4) < 60 && to(4) > 0) talk('dv_a_bertram');
     if (to(5) < 50 && to(5) > 0) talk('dv_a_left');
     if (st.prog > RLEN - 90) talk('dv_a_tower');
     // driving off somewhere else
-    st.offT = st.off > 22 ? st.offT + dt : 0;
+    st.offT = st.off > (routePark(st.prog) ? 42 : 22) ? st.offT + dt : 0;
     if (st.offT > 3) talk('dv_a_wrong');
     if (st.prog > RLEN - 12 && car.p.distanceTo(beacon.end) < 12) arrive();
   }
@@ -3121,6 +3118,15 @@ function tick(dt: number) {
   const want = st.look ? new V3(car.p.x + _f.x * 1.2, 2.0, car.p.y + _f.y * 1.2) : new V3(car.p.x - _f.x * dist, 3.05 + sp * 0.02, car.p.y - _f.y * dist);
   let look = st.look ? new V3(car.p.x - _f.x * 10, 1.4, car.p.y - _f.y * 10) : new V3(car.p.x + _f.x * 10, 1.0, car.p.y + _f.y * 10);
   // arriving: the lens rises and turns up to the clock tower over the red market
+  {
+    const k = routePark(st.prog) ? smooth01((st.prog - RS[PARK_IN]) / 45) : 0;
+    const c = smooth01((230 - car.p.distanceTo(CROSSING)) / 110) * (st.prog > RS[PARK_IN] ? 1 : 0);
+    open = damp(open, Math.max(k, c), 1.2, dt);
+    fogD.density = uFogD.value = lerp(FOG_D, 0.0125, open);
+    camera.far = lerp(80, 165, open);
+    mist.m.uniforms.uK.value = 1 - 0.55 * open;
+    skyline.tick(T, k * smooth01((RS[PARK_OUT] - st.prog) / 90), innerHeight);
+  }
   if (st.phase === 'arrive' || st.phase === 'end') {
     let k = clamp((T - st.arriveAt) / 2.2, 0, 1);
     k = k * k * (3 - 2 * k);
@@ -3128,7 +3134,7 @@ function tick(dt: number) {
     want.lerp(new V3(car.p.x + away.x * 7, 4.2, car.p.y + away.y * 7), k);
     look = look.lerp(new V3(TOWER.x, 12.5, TOWER.y), k);
     // the mist thins over the forecourt: the market, and the moon behind it
-    fogD.density = lerp(FOG_D, 0.0125, k);
+    fogD.density = uFogD.value = lerp(FOG_D, 0.0125, k);
     camera.far = lerp(80, 180, k);
     sky.uni.uClear.value = k;
   }
@@ -3182,6 +3188,8 @@ function tick(dt: number) {
   }
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  field.tick(T, camera.position, camera.getWorldDirection(new V3()), open > 0.02 || routePark(st.prog));
+  marks.tick(camera.position, 100 + 190 * open);
   sky.tick(dt, camera.position, Math.atan2(camLook.x - camera.position.x, camLook.z - camera.position.z), st.phase === 'drive');
   reflect();
   // the grade: the jolt, her, the blur of speed
@@ -3304,7 +3312,7 @@ function hud() {
     navText.textContent = 'Road closed ahead. Rerouting…';
     navDist.textContent = 'LINDSAY STREET';
     navArrow.style.transform = 'rotate(0deg)';
-  } else if (st.off > 18) {
+  } else if (st.off > (routePark(st.prog) ? 38 : 18)) {
     navEl.classList.add('warn');
     navText.textContent = 'Off the route. Get back to the yellow line';
     navDist.textContent = `${Math.round(st.off)} M`;
@@ -3315,7 +3323,7 @@ function hud() {
     if (next) {
       const d = next.s - st.prog;
       // a long way to the next turn: just keep on this road
-      navText.textContent = d > 160 ? (roadAt(st.prog).park ? 'Follow the road through the Maidan' : `Continue on ${roadAt(st.prog).names[0].split(' / ')[0]}`) : next.text;
+      navText.textContent = d > 160 ? (roadAt(st.prog).park ? 'Across the Maidan, past Shaheed Minar' : `Continue on ${roadAt(st.prog).names[0].split(' / ')[0]}`) : next.text;
       navDist.textContent = `${Math.max(0, Math.round(d / 5) * 5)} M`;
       navArrow.style.transform = d > 160 ? 'rotate(0deg)' : `rotate(${next.dir * (next.bend ? 45 : 90)}deg)`;
     } else {
@@ -3324,8 +3332,10 @@ function hud() {
       navArrow.style.transform = 'rotate(0deg)';
     }
   }
-  drawMini();
+  // (turn about with the mirror, so no one frame has both to do)
+  if (++miniN % 2) drawMini();
 }
+let miniN = 0;
 
 let last = performance.now();
 function frame() {
@@ -3343,26 +3353,29 @@ function draw() {
   mirror?.render(renderer, scene, camera);
   composer.render();
 }
-/** Auto only: when the machine cannot keep up, the picture gets a little softer rather than the drive slower */
-const gov = { t0: 0, n: 0 };
-function govern(t: number) {
-  gov.n++;
-  if (!gov.t0 || t - gov.t0 > 6000) return void Object.assign(gov, { t0: t, n: 0 });
-  if (t - gov.t0 < 2500) return;
-  const fps = (gov.n * 1000) / (t - gov.t0);
-  Object.assign(gov, { t0: t, n: 0 });
-  const pr = renderer.getPixelRatio();
-  if (!quality.auto || fps > 34 || fps < 4 || pr <= 0.6) return;
-  renderer.setPixelRatio(Math.max(0.6, pr * 0.85));
+/** Auto only: what this machine is spared if it cannot keep up */
+const soften = (k: number) => {
+  renderer.setPixelRatio(clamp(renderer.getPixelRatio() * k, 0.6, quality.dpr));
   composer.setPixelRatio(renderer.getPixelRatio());
   resize();
-  console.info('[drive]', Math.round(fps), 'fps: resolution down to', renderer.getPixelRatio().toFixed(2));
-}
+};
+const smaaPass = composer.passes.find((p) => p instanceof SMAAPass);
+const govern = governor('drive', quality.auto, [
+  ['softer', () => soften(0.85), () => soften(1 / 0.85)],
+  ['the wet road mirrors every third frame', () => mirror?.pace(3), () => mirror?.pace(Q.every)],
+  ['thinner grass', () => field?.thin(0.55), () => field?.thin(1)],
+  ['no bloom', () => (bloom.enabled = false), () => (bloom.enabled = true)],
+  ['softer', () => soften(0.85), () => soften(1 / 0.85)],
+  ['no mirror', () => mirror?.pace(0), () => mirror?.pace(Q.every)],
+  ['no edge smoothing', () => smaaPass && (smaaPass.enabled = false), () => smaaPass && (smaaPass.enabled = true)],
+  ['least grass', () => field?.thin(0.3), () => field?.thin(1)],
+  ['softest', () => soften(0.85), () => soften(1 / 0.85)],
+]);
 
 /* ───────────────────────────── start ───────────────────────────── */
 
-const loaded = Promise.all([load(routeUrl), load(carUrl), load(maUrl)])
-  .then(([city, carRoot, ma]) => {
+const loaded = Promise.all([load(routeUrl), load(carUrl), load(maUrl), load(esplanadeUrl)])
+  .then(([city, carRoot, ma, espl]) => {
     dressCity(city);
     litWindows(city);
     scene.add(batchCity(city));
@@ -3382,12 +3395,29 @@ const loaded = Promise.all([load(routeUrl), load(carUrl), load(maUrl)])
       keep: [
         { p: mouth.p, r: 20 },
         { p: TOWER, r: 28 },
+        // Esplanade: the landmarks' own fronts
+        { p: B(-84, 356), r: 26 },
+        { p: B(-52, 340), r: 14 },
+        { p: B(-26, 330), r: 14 },
+        { p: B(-5, 323), r: 14 },
+        { p: B(-83, 398), r: 24 },
+        { p: B(-92, 326), r: 12 },
       ],
       bounds: { x0: BX0, x1: BX1, z0: -BY1, z1: -BY0 },
       trees: extraTrees,
     });
+    const minar = { p: B(-309, 281), r: 8.4 };
+    field = makeField({ scene, ring: FIELD, s0: RS[PARK_IN], s1: RS[PARK_OUT], sideAt, project, inside: inField, weather, blades: Q.blades, res: Q.tex > 512 ? 3 : 2, trees: extraTrees, keep: [{ p: minar.p, r: 26 }] });
+    blocks.push(minar);
+    marks = makeLandmarks(espl);
+    scene.add(marks.root);
     dressCar(carRoot);
     shadowUnder(car.root);
+    // of the car itself the wet road gives back only the lamps
+    car.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m && !/Light|Reverse|Blink/.test(m.name)) o.layers.set(NO_MIRROR);
+    });
     spawnTraffic();
     paintRoad(Q);
     dressStreet();
@@ -3406,6 +3436,8 @@ const loaded = Promise.all([load(routeUrl), load(carUrl), load(maUrl)])
 chapterCard(loaded, () => {
   sound.start();
   document.body.classList.add('playing');
+  // the pointer is wanted for the view button: let it go if the last scene held it
+  document.exitPointerLock?.();
   st.phase = 'drive';
   T = 0;
   cues.length = 0;
@@ -3417,7 +3449,7 @@ chapterCard(loaded, () => {
   cue(9, () => hintEl.classList.remove('on'));
   cue(1.2, () => talk('dv_a_sudder'));
   if (quality.grade !== 'low') cue(4, () => void fetchPeople());
-}, { canvas });
+});
 // started from the game's menu (?story): back to the menu (Chapter 1 stays apart for now)
 const story = new URLSearchParams(location.search).has('story');
 if (story) $('again').textContent = '◂ BACK TO THE MENU';

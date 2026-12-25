@@ -1,6 +1,6 @@
 /* The chapter card (see titlecard.ts). A stylesheet the page links, so the card is styled from its first
    frame: no unstyled flash while the scripts load. Black, the chapter's name, one line; nothing moves but
-   opacity, so it stays smooth while the page is busy. The loading hair shows only if the wait is long. */
+   opacity and one turning ring, both on the compositor, so they stay smooth while the page is busy. */
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.8s; }
 #title { background: #000; transition: opacity 0.95s ease; }
@@ -10,10 +10,11 @@
 .tc-name { margin: 0; font: 400 clamp(24px, min(5vw, 8vh), 60px)/1.05 'Cormorant Garamond', serif; letter-spacing: 0.12em; color: #ece9e2; }
 .tc-story p { margin: clamp(10px, 2.6vh, 20px) 0 0; font: italic 400 clamp(14px, min(1.8vw, 3.6vh), 22px)/1.4 'Cormorant Garamond', serif; color: #a9b3b3; letter-spacing: 0.02em; }
 .tc-load { position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 14px; font: 500 clamp(11px, 2.6vh, 13px)/1 'IBM Plex Mono', monospace;
-  letter-spacing: 0.3em; color: #c4d3d4; opacity: 0; animation: tcFade2 0.8s ease 3s forwards; }
+  letter-spacing: 0.3em; color: #c4d3d4; opacity: 0; animation: tcFade2 0.5s ease 0.25s forwards; }
 #title.tc-wait .tc-load { animation: none; }
-.tc-load i { width: 120px; height: 1px; background: #cfe3e4; animation: tcBreathe 2.4s ease-in-out infinite; }
-.tc-load.done { animation: none; }
+.tc-load i { width: 38px; height: 38px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid rgba(207, 227, 228, 0.2); border-top-color: #f2c45a; animation: tcSpin 0.95s linear infinite; will-change: transform; }
+.tc-load span:empty::before { content: 'LOADING'; padding-left: 0.3em; }
+.tc-load.done { opacity: 0; animation: none; }
 .tc-load.tap, .tc-load.bad { opacity: 1; animation: none; }
 .tc-load.tap i, .tc-load.bad i { display: none; }
 .tc-load.tap span { animation: tcPulse 1.8s ease-in-out infinite; color: #fff; }
@@ -21,4 +22,4 @@
 @keyframes tcFade { from { opacity: 0; } }
 @keyframes tcFade2 { to { opacity: 1; } }
 @keyframes tcPulse { 50% { opacity: 0.35; } }
-@keyframes tcBreathe { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.6; } }
+@keyframes tcSpin { to { transform: rotate(360deg); } }

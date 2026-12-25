@@ -428,6 +428,7 @@ input[type='range'] { accent-color: var(--crimson-hi); width: 100%; }
 .fps-meter { position: absolute; right: 12px; top: 10px; z-index: 30; font-family: var(--mono); font-size: 11px; color: rgba(220,230,230,0.75); background: rgba(0,0,0,0.45); padding: 4px 8px; pointer-events: none; }
 .fps-meter b.ok { color: #7fd18b; } .fps-meter b.mid { color: #e2c26a; } .fps-meter b.bad { color: #e0695e; }
 
+.spin { display: inline-block; width: 1.3em; height: 1.3em; margin-right: 0.8em; vertical-align: -0.3em; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(207, 227, 228, 0.2); border-top-color: #f2c45a; animation: spin 0.95s linear infinite; }
 /* loading: story recap that fits small laptop screens */
 .loading-inner { max-height: 100vh; overflow-y: auto; padding: clamp(20px, 6vh, 64px) 7vw; }
 .loading-title { font-size: clamp(40px, 6vw, 88px); }

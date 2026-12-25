@@ -12,13 +12,17 @@ import bpy, bmesh, sys, json, math, mathutils, collections
 out = sys.argv[sys.argv.index('--') + 1]
 V = mathutils.Vector
 
-# the winding way through the Maidan (the drive's own road, drawn by drive/park.ts: same points there)
-PARK = [(-152.6, 24.0), (-152.4, 30.6), (-152.5, 37.1), (-152.8, 43.6), (-153.6, 49.9), (-155.0, 56.0), (-157.0, 62.1), (-159.6, 68.1), (-162.6, 73.9), (-166.1, 79.3), (-170.0, 84.0), (-175.7, 89.0), (-182.2, 93.1), (-189.1, 96.5), (-196.0, 99.0), (-202.9, 100.5), (-209.9, 101.1), (-217.0, 101.1), (-224.0, 101.0), (-231.1, 100.5), (-238.2, 99.4), (-245.2, 98.6), (-252.0, 99.0), (-258.7, 100.7), (-265.4, 103.3), (-271.7, 106.8), (-277.0, 111.0), (-281.5, 116.3), (-285.4, 122.6), (-288.4, 129.3), (-290.0, 136.0), (-290.2, 142.8), (-289.2, 150.0), (-287.1, 156.9), (-284.0, 163.0), (-279.6, 168.2), (-274.0, 172.8), (-267.9, 176.7), (-262.0, 180.0), (-254.5, 182.7), (-247.0, 184.4), (-240.0, 187.0), (-233.3, 191.4), (-227.0, 196.8), (-222.0, 203.0), (-219.4, 210.2), (-218.1, 218.2), (-216.0, 226.0), (-213.2, 231.5), (-209.9, 237.0), (-206.4, 242.2), (-203.0, 247.0), (-198.8, 251.7), (-194.6, 255.7), (-190.0, 262.0), (-187.5, 266.8), (-184.8, 272.6), (-182.1, 278.9), (-179.3, 285.5), (-176.6, 292.0), (-174.0, 298.0), (-171.1, 304.8), (-168.4, 311.7), (-165.7, 318.3), (-163.0, 324.4), (-160.0, 330.0), (-156.1, 336.3), (-152.2, 341.9), (-147.9, 346.6), (-143.0, 350.0), (-137.3, 351.8), (-131.1, 352.3), (-124.5, 351.9), (-118.0, 351.0), (-111.7, 349.4), (-105.4, 347.0), (-98.9, 344.2), (-92.0, 341.5)]
+# the way over the Maidan's grass and the field's edge (assets/park.json; the grass itself is drawn by drive/field.ts)
+import os
+MAIDAN = json.load(open(os.path.join(out, 'park.json')))
+PARK = [tuple(p) for p in MAIDAN['way']]
+FIELD = MAIDAN['field']
 ROUTE = [(215.4, -260.0), (198.1, -257.2), (127.0, -246.2), (118.5, -244.1), (73.2, -236.7), (23.0, -228.4), (-15.4, -222.1),
          (-30.5, -219.8), (-174.1, -196.1), (-176.5, -190.0), (-170.5, -123.3), (-168.7, -107.3), (-165.7, -81.1),
          (-163.9, -66.8), (-157.0, -10.1), *PARK, (52.8, 292.0), (13.0, 187.0), (12.0, 182.0), (-5.0, 81.0), (-13.7, 26.7),
          (-26.2, -89.6), (46.1, -101.2), (86.3, -107.6), (145.7, -117.1)]
 W = 48          # keep everything this close to the route (the mist hides the rest)
+ESPLANADE = (V((-100, 350)), 150)  # and this much round the crossing, where the mist is thin
 CELL = 50
 LANE_CLEAR = 5.0  # parked cars nearer the route's line than this would be driven through
 
@@ -30,7 +34,17 @@ def seg_d(p, a, b):
 R2 = [V(p) for p in ROUTE]
 def dist(x, y):
     p = V((x, y))
+    if (p - ESPLANADE[0]).length < ESPLANADE[1]: return 0
     return min(seg_d(p, R2[i], R2[i + 1]) for i in range(len(R2) - 1))
+
+def in_field(x, y):
+    c = False
+    for i in range(len(FIELD)):
+        (ax, ay), (bx, by) = FIELD[i - 1], FIELD[i]
+        if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax: c = not c
+    return c
+# landmarks modelled on their own (scripts/drive/esplanade.py): the build's plain blocks there go
+REPLACED = ('OSM 421239199', 'OSM 359302126')
 
 DROP = ('08_PEDESTRIANS', '11_CAMERAS', '12_COLLISION', '13_GAMEPLAY_REFERENCE', '00_WORLD_REFERENCE', '15_EXPORT_READY')
 tops = {}
@@ -76,7 +90,7 @@ lamps = []
 for o in bpy.context.scene.objects:
     if o.type == 'LIGHT':
         p = o.matrix_world.translation
-        if dist(p.x, p.y) < W:
+        if dist(p.x, p.y) < W and not in_field(p.x, p.y):
             lamps.append({'name': o.name.split('.')[0], 'type': o.data.type, 'p': [round(p.x, 2), round(p.z, 2), round(-p.y, 2)],
                           'c': [round(c, 3) for c in o.data.color], 'e': round(o.data.energy, 1)})
 
@@ -91,6 +105,8 @@ for o in list(bpy.context.scene.objects):
     cx = sum(p.x for p in bb) / 8; cy = sum(p.y for p in bb) / 8
     half = math.hypot(max(p.x for p in bb) - min(p.x for p in bb), max(p.y for p in bb) - min(p.y for p in bb)) / 2
     if dist(cx, cy) > W + half:
+        kill.append(o); continue
+    if o.name.startswith(REPLACED) or (top != '01_TERRAIN' and in_field(cx, cy) and half < 60):
         kill.append(o); continue
     if top == '07_VEHICLES' and dist(cx, cy) < LANE_CLEAR:
         kill.append(o)
@@ -158,20 +174,23 @@ def dists(xy):
     ab = RB - RA
     t = np.clip(((xy[:, None, :] - RA[None]) * ab[None]).sum(-1) / (ab * ab).sum(-1)[None], 0, 1)
     q = RA[None] + t[..., None] * ab[None]
-    return np.sqrt(((q - xy[:, None, :]) ** 2).sum(-1)).min(1)
-PA = np.array(PARK[2:-8]); PB = np.array(PARK[3:-7])   # (past both junctions: Chowringhee's own things stay)
-def park_dists(xy):
-    ab = PB - PA
-    t = np.clip(((xy[:, None, :] - PA[None]) * ab[None]).sum(-1) / (ab * ab).sum(-1)[None], 0, 1)
-    return np.sqrt((((PA[None] + t[..., None] * ab[None]) - xy[:, None, :]) ** 2).sum(-1)).min(1)
-CLEAR = 6.2  # nothing of the district's stands on the park road
+    d = np.sqrt(((q - xy[:, None, :]) ** 2).sum(-1)).min(1)
+    d[np.hypot(xy[:, 0] - ESPLANADE[0].x, xy[:, 1] - ESPLANADE[0].y) < ESPLANADE[1]] = 0
+    return d
+def in_field_v(xy):
+    x, y = xy[:, 0], xy[:, 1]; c = np.zeros(len(xy), bool)
+    for i in range(len(FIELD)):
+        (ax, ay), (bx, by) = FIELD[i - 1], FIELD[i]
+        c ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / ((by - ay) or 1e-9) + ax)
+    return c
+# nothing of the build's stands in the field: no road, no kerb, no lamp, no tree
 cleared = 0
-for o in [o for o in bpy.context.scene.objects if o.type == 'MESH' and tops.get(o.name, '') not in ('01_TERRAIN', '02_ROAD_NETWORK')]:
+for o in [o for o in bpy.context.scene.objects if o.type == 'MESH' and tops.get(o.name, '') != '01_TERRAIN']:
     me = o.data; n = len(me.polygons)
     if not n: continue
     c = np.empty(n * 3); me.polygons.foreach_get('center', c); c = c.reshape(n, 3)
     M = np.array(o.matrix_world); w = c @ M[:3, :3].T + M[:3, 3]
-    near = (park_dists(w[:, :2]) < CLEAR) & (w[:, 2] < 7)
+    near = in_field_v(w[:, :2])
     if not near.any(): continue
     if me.users > 1 or near.all():
         bpy.data.objects.remove(o, do_unlink=True)
