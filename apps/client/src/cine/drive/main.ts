@@ -28,7 +28,7 @@ import lamps from './assets/route.json';
 import routeUrl from './assets/route.glb?url';
 import maidan from './assets/park.json';
 import esplanadeUrl from './assets/esplanade.glb?url';
-import { fieldBump, makeField } from './field';
+import { makeField } from './field';
 import { governor } from '../govern';
 import { makeSkyline } from './skyline';
 import { makeLandmarks } from './landmarks';
@@ -329,6 +329,8 @@ const fogAt = (d: number) => Math.exp(-((fogD.density * d) ** 2));
 /** where the mist is thin and the eye goes further: 1 out on the Maidan and at the Esplanade crossing */
 const CROSSING = B(-112, 350);
 let open = 0;
+/** how deep the ground mist lies: 1 out on the Maidan */
+let low = 0;
 const uFogD = { value: FOG_D };
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1141,8 +1143,14 @@ const car = {
   by: 0, // the body's bounce over the potholes
   bv: 0,
   hf: 0, // how high a hump lifts the front axle, the rear
-  gf: 0, // and the field's hollows, the same
-  gr: 0,
+  g: 0, // the ground under it: its height, and how it tips the car (nose up, left up)
+  gp: 0,
+  gl: 0,
+  wh: [0, 0, 0, 0], // each wheel's own rise or drop from that: front left, front right, rear left, rear right
+  bp: 0, // the body on its springs, still nodding and rocking after the ground has moved on
+  bpv: 0,
+  br: 0,
+  brv: 0,
   hr: 0,
   rough: 0, // how broken the road under it is (0..1)
   wheels: [] as THREE.Object3D[],
@@ -1211,7 +1219,7 @@ function dressCar(root: THREE.Object3D) {
       const n = mat.name;
       if (/glass/i.test(n)) {
         Object.assign(mat, { transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false, envMapIntensity: 0.6, transmission: 0 }); // (transmission draws the whole street a second time: 16 ms)
-        mat.color.set('#93a8ad');
+        mat.color.set('#0b1012');
         carGlass.push(mat);
         m.renderOrder = 3;
       } else if (/TailLights/.test(n)) {
@@ -1231,22 +1239,8 @@ function dressCar(root: THREE.Object3D) {
     }
   });
   car.body.add(root);
-  // Kabir at the wheel (right-hand drive) and Aditi beside him: shapes through the dark glass
-  const skin = new THREE.MeshStandardMaterial({ color: '#2a201b', roughness: 0.8 });
-  const cloth = new THREE.MeshStandardMaterial({ color: '#15191c', roughness: 0.9 });
-  const shapes: THREE.Object3D[] = [];
-  for (const [x, hair] of [[-0.36, 0.105], [0.36, 0.115]] as const) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(hair, 14, 10), skin);
-    head.scale.set(0.9, 1.12, 1);
-    head.position.set(x, 1.12, -0.12);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.32, 4, 10), cloth);
-    torso.scale.set(1.3, 1, 0.7);
-    torso.position.set(x, 0.8, -0.2);
-    car.body.add(head, torso);
-    shapes.push(head, torso);
-  }
-  cabin = makeCabin(car.body, root, shapes);
-  // the instruments' glow on them
+  cabin = makeCabin(car.body, root);
+  // the instruments' glow
   car.body.add(dash);
   headlamps(car.body, [-0.55, 0.55], 0.72, 2.25, 30, 16);
 }
@@ -2198,15 +2192,21 @@ let woman: ReturnType<typeof makeWoman>;
 /** the headlamps: 1 lit, 0 dead */
 let headK = 1;
 const smooth01 = (x: number) => ((x = clamp(x, 0, 1)), x * x * (3 - 2 * x));
+/** how high the ground is there: only the Maidan is not level */
+const groundAt = (p: THREE.Vector2) => field?.ground(p.x, p.y) ?? 0;
+/** the middle of the Maidan's track, s metres along the way */
+const trackAt = (s: number) => field.track[clamp(Math.round(s - RS[PARK_IN] + 6), 0, field.track.length - 1)];
 function showGhost(id: typeof ghost.now, p: THREE.Vector2, yaw: number) {
   ghost.now = id;
   ghost.done.add(id);
   ghost.p.copy(p);
-  ghost.root.position.set(p.x, 0.12, p.y);
+  ghost.root.position.set(p.x, groundAt(p) + 0.12, p.y);
   ghost.root.rotation.y = yaw;
   woman.st.reach = 0;
   woman.st.mouth = 0;
   woman.st.cut = -9;
+  woman.st.fury = 0;
+  woman.st.close = 0;
   ghost.root.visible = true;
   ghost.want = 1;
   ghost.t = 0;
@@ -2287,14 +2287,14 @@ function haunt(dt: number) {
     // ahead of the window, then level with it, then nowhere
     const s = Math.min(prog + lerp(20, 7, smooth01(ghost.t / 5)), RS[PARK_OUT]);
     ghost.p.copy(sideAt(s, 7.6 - 2.2 * smooth01(ghost.t / 5)));
-    ghost.root.position.set(ghost.p.x, 0.12, ghost.p.y);
+    ghost.root.position.set(ghost.p.x, groundAt(ghost.p) + 0.12, ghost.p.y);
     ghost.root.rotation.y = yawOf(routeDir(s));
     if (ghost.t > 6.5 || prog > SIGHT.glass - 60) gone();
   }
   // 4: further in, where there is no light at all: she stands in the road. The headlamps fail, and she is nearer.
   // They fail again. The last time she is at the glass
   if (!ghost.done.has('glass') && prog > SIGHT.glass && car.vf > 1.5) {
-    showGhost('glass', laneAt(prog + 40, 0.3), 0);
+    showGhost('glass', trackAt(prog + 40), 0);
     ghost.step = 0;
     woman.st.mouth = 0;
     her.seen();
@@ -2320,16 +2320,21 @@ function haunt(dt: number) {
       const u = ghost.t - DARK[3] - 0.42;
       const inside = view && !st.look;
       // over the bonnet, coming to the glass; from outside, up over the car's roof into the lens
-      if (inside) ghost.p.copy(car.p).addScaledVector(f, 2.05 - 0.86 * smooth01(u / 0.45));
-      else ghost.p.set(camera.position.x, camera.position.z).addScaledVector(f, (st.look ? -1 : 1) * (2.6 - 1.62 * smooth01(u / 0.45)));
-      ghost.root.position.set(ghost.p.x, inside ? -0.2 : camera.position.y - 1.6, ghost.p.y);
-      if (view === 2) ghost.root.position.x -= Math.cos(car.yaw) * 0.2, (ghost.root.position.z += Math.sin(car.yaw) * 0.2);
+      if (inside) ghost.p.copy(car.p).addScaledVector(f, 1.9 - 0.9 * smooth01(u / 0.35));
+      else ghost.p.set(camera.position.x, camera.position.z).addScaledVector(f, (st.look ? -1 : 1) * (2.6 - 1.6 * smooth01(u / 0.35)));
+      ghost.root.position.set(ghost.p.x, inside ? car.g - (view === 2 ? 0.2 : 0.29) : camera.position.y - 1.56, ghost.p.y);
+      // (straight in front of the lens, clear of the mirror)
+      const side = !inside ? 0 : view === 2 ? 0.36 : 0.27;
+      ghost.root.position.x -= Math.cos(car.yaw) * side;
+      ghost.root.position.z += Math.sin(car.yaw) * side;
       ghost.root.rotation.y = car.yaw + (st.look ? 0 : Math.PI);
       ghost.a = 1;
       woman.st.mouth = 1;
       woman.st.reach = 1;
-      woman.st.cut = inside ? 1.09 : -9;
-      if (u > 0.75) {
+      woman.st.fury = 1;
+      woman.st.close = inside ? 1 : 0;
+      woman.st.cut = inside ? car.g + 1.09 : -9;
+      if (u > 0.95) {
         headK = 1;
         gone();
         woman.st.reach = 0;
@@ -2338,8 +2343,8 @@ function haunt(dt: number) {
       }
     } else {
       const s = Math.min(prog + FAR[Math.min(n, 3)], RLEN);
-      if (n < 4) ghost.p.copy(laneAt(s, 0.2));
-      ghost.root.position.set(ghost.p.x, 0.12, ghost.p.y);
+      if (n < 4) ghost.p.copy(trackAt(s));
+      ghost.root.position.set(ghost.p.x, groundAt(ghost.p) + 0.12, ghost.p.y);
       ghost.root.rotation.y = yawOf(routeDir(s).negate());
       woman.st.reach = damp(woman.st.reach, n / 4, 6, dt);
       woman.st.mouth = n / 5;
@@ -2368,7 +2373,7 @@ function haunt(dt: number) {
     const near = Math.min(3, Math.floor(ghost.t / 0.55));
     const f = new V2(Math.sin(car.yaw), Math.cos(car.yaw));
     ghost.p.copy(car.p).addScaledVector(f, -[10, 7.5, 5.4, 3.9][near]);
-    ghost.root.position.set(ghost.p.x, 0, ghost.p.y);
+    ghost.root.position.set(ghost.p.x, groundAt(ghost.p), ghost.p.y);
     ghost.root.rotation.y = car.yaw;
     woman.st.reach = near / 3;
   }
@@ -2755,6 +2760,7 @@ const st = {
   hit: 0,
   fear: 0,
   easyAt: -99,
+  slamAt: -99,
   holes: 0,
   arriveAt: -1,
   reroute: -1,
@@ -2793,6 +2799,8 @@ const VMAX = 13.6; // ~48 km/h flat out: an old saloon on wet city streets
 const _f = new V2();
 const _l = new V2();
 const CIRCLES = [-1.45, 0, 1.45];
+/** where the wheels are: ahead, to the left */
+const WHEELS = [[1.25, 0.72], [1.25, -0.72], [-1.2, 0.72], [-1.2, -0.72]] as const;
 function drive(dt: number) {
   const auto = st.phase !== 'drive';
   const thr = auto ? 0 : key('KeyW', 'ArrowUp') ? 1 : 0;
@@ -2853,7 +2861,7 @@ function drive(dt: number) {
   const lft = leftOf(_f, new V2());
   for (const h of holes) {
     if (Math.abs(h.p.x - car.p.x) > 4 || Math.abs(h.p.y - car.p.y) > 4 || T - h.hitT < 0.5) continue;
-    for (const [a, b] of [[1.25, 0.72], [1.25, -0.72], [-1.2, 0.72], [-1.2, -0.72]]) {
+    for (const [a, b] of WHEELS) {
       const w = new V2().copy(car.p).addScaledVector(_f, a).addScaledVector(lft, b);
       if (w.distanceTo(h.p) > h.r * 0.85) continue;
       h.hitT = T;
@@ -2897,16 +2905,43 @@ function drive(dt: number) {
     car.hr = hr;
   }
   // broken stretches: the odd jolt through the wheels (and a knock you hear)
-  car.rough = damp(car.rough, grass ? 0.62 : roughAt(car.p), 3, dt);
+  car.rough = damp(car.rough, grass ? 0.5 : roughAt(car.p), 3, dt);
   const sk = clamp(Math.abs(vf) / 10, 0, 1);
-  if (car.rough > 0.45 && Math.random() < dt * 2.2 * sk * car.rough) {
+  if (!grass && car.rough > 0.45 && Math.random() < dt * 2.2 * sk * car.rough) {
     car.bv -= (0.25 + 0.35 * Math.random()) * sk;
     car.pitch += (Math.random() - 0.5) * 0.012 * sk;
     if (sk > 0.5 && Math.random() < 0.4) thud(0.2 * sk);
   }
-  // the field: each axle rides its own hollows
-  car.gf = damp(car.gf, grass ? fieldBump(car.p.x + _f.x * 1.25, car.p.y + _f.y * 1.25) : 0, 14, dt);
-  car.gr = damp(car.gr, grass ? fieldBump(car.p.x - _f.x * 1.2, car.p.y - _f.y * 1.2) : 0, 14, dt);
+  // the Maidan: every wheel finds its own ground. The car tips with it at once; the body follows on its springs,
+  // late, and goes on nodding
+  {
+    const L2 = leftOf(_f, new V2());
+    const h = grass || car.g ? WHEELS.map(([a, b]) => field.ground(car.p.x + _f.x * a + L2.x * b, car.p.y + _f.y * a + L2.y * b)) : [0, 0, 0, 0];
+    const g = (h[0] + h[1] + h[2] + h[3]) / 4;
+    const gp = Math.atan2((h[0] + h[1] - h[2] - h[3]) / 2, 2.45);
+    const gl = Math.atan2((h[0] + h[2] - h[1] - h[3]) / 2, 1.44);
+    const by = clamp(g - car.g, -0.1, 0.1);
+    car.by -= by * 0.9;
+    car.bp -= clamp(gp - car.gp, -0.08, 0.08) * 0.6;
+    car.br -= clamp(gl - car.gl, -0.08, 0.08) * 0.6;
+    car.g = g;
+    car.gp = gp;
+    car.gl = gl;
+    WHEELS.forEach(([a, b], i) => (car.wh[i] = h[i] - g - Math.tan(gp) * a - Math.tan(gl) * b));
+    if (grass) {
+      // uphill it labours, down it runs; off the track the tussocks hold it back
+      car.vel.addScaledVector(_f, -9.8 * Math.sin(gp) * 0.35 * dt);
+      car.vel.multiplyScalar(1 - 0.35 * smooth01((field.offTrack(car.p) - 1.6) / 2) * dt);
+      // the springs come to their stops
+      const slam = Math.abs(by) / Math.max(dt, 1e-3);
+      if (slam > 0.95 && T - st.slamAt > 0.35) {
+        st.slamAt = T;
+        const k = clamp((slam - 0.6) / 1.4, 0.2, 1);
+        thud(0.55 * k);
+        st.shake = Math.max(st.shake, 0.3 * k);
+      }
+    }
+  }
   // the map's edge
   car.p.x = clamp(car.p.x, BX0 + 5, BX1 - 5);
   car.p.y = clamp(car.p.y, -BY1 + 5, -BY0 - 5);
@@ -2915,7 +2950,11 @@ function drive(dt: number) {
   car.pitch = damp(car.pitch, clamp(-acc * 0.004, -0.05, 0.05), 6, dt);
   car.roll = damp(car.roll, clamp(-((vf * vf) / L) * Math.tan(car.steer) * 0.0035, -0.07, 0.07), 5, dt);
   car.bv += (-car.by * 170 - car.bv * 11) * dt;
-  car.by += car.bv * dt;
+  car.by = clamp(car.by + car.bv * dt, -0.13, 0.13);
+  car.bpv += (-car.bp * 120 - car.bpv * 7) * dt;
+  car.bp = clamp(car.bp + car.bpv * dt, -0.075, 0.075);
+  car.brv += (-car.br * 105 - car.brv * 6.5) * dt;
+  car.br = clamp(car.br + car.brv * dt, -0.085, 0.085);
   car.spin += (vf * dt) / 0.3;
   car.d += car.vel.length() * dt;
 }
@@ -2943,9 +2982,11 @@ function bump(push: THREE.Vector2) {
 const camPos = new V3();
 const camLook = new V3();
 let camInit = false;
-/** the camera: 0 behind the car, 1 from the back seat, 2 through Kabir's eyes */
+/** the camera: 0 behind the car, 1 over the dashboard, 2 from the driver's seat. Nobody is ever seen in the car, from any of them */
 let view: 0 | 1 | 2 = 0;
 let viewWas = 0;
+/** the ground's height as the camera behind takes it */
+let camG = 0;
 let bounce = 0;
 const VIEWS = ['THIRD PERSON', 'INSIDE THE CAR', 'FIRST PERSON'];
 const viewName = viewEl.querySelector('b')!;
@@ -2954,10 +2995,7 @@ viewEl.addEventListener('click', () => (viewEl.blur(), st.phase === 'drive' && n
 function nextView() {
   view = ((view + 1) % 3) as 0 | 1 | 2;
   viewName.textContent = VIEWS[view];
-  void fetchPeople();
 }
-/** the two of them for the seats, and their shaders made ready before anyone looks in */
-const fetchPeople = () => cabin?.load().then(() => renderer.compileAsync(scene, camera));
 const _eul = new THREE.Euler(0, 0, 0, 'YXZ');
 let lookWas = false;
 const _m4 = new THREE.Matrix4();
@@ -3014,16 +3052,21 @@ function tick(dt: number) {
   haunt(dt);
   // the car on the road
   fwd(car.yaw, _f);
-  car.root.position.set(car.p.x, (car.gf + car.gr) / 2, car.p.y);
-  car.root.rotation.set(-Math.atan2(car.gf - car.gr, 2.45), car.yaw, 0, 'YXZ');
+  car.root.position.set(car.p.x, car.g, car.p.y);
+  car.root.rotation.set(-car.gp, car.yaw, car.gl, 'YXZ');
   // the body trembles on the road surface: always a little at speed, more on the broken stretches
   const vib = clamp(Math.abs(car.vf) / 9, 0, 1) * (0.35 + 0.9 * car.rough);
   const buzz = Math.sin(car.d * 9.1) * Math.sin(car.d * 3.7 + 1.3) + (Math.random() - 0.5) * 0.6;
-  car.body.rotation.set(car.pitch - Math.atan2(car.hf - car.hr, 2.45) + vib * 0.0035 * Math.sin(car.d * 7.3), 0, car.roll + vib * 0.005 * Math.sin(car.d * 5.9 + 1));
+  car.body.rotation.set(car.pitch - car.bp - Math.atan2(car.hf - car.hr, 2.45) + vib * 0.0035 * Math.sin(car.d * 7.3), 0, car.roll + car.br + vib * 0.005 * Math.sin(car.d * 5.9 + 1));
   car.body.position.y = (car.hf + car.hr) / 2 + car.by + 0.008 * Math.sin(car.d * 2.3) * clamp(Math.abs(car.vf) / 10, 0, 1) + vib * 0.011 * buzz;
   for (const w of car.wheels) {
     w.rotation.x = car.spin;
     if (/F[LR]$/.test(w.name)) w.rotation.y = car.steer * 0.9;
+    // on the grass the wheels stay on the ground while the body moves over them
+    const i = (/F[LR]$/.test(w.name) ? 0 : 2) + (/L$/.test(w.name) ? 0 : 1);
+    const [a, b] = WHEELS[i];
+    w.userData.y ??= w.position.y;
+    w.position.y = w.userData.y + (car.g ? clamp(car.wh[i] - car.by - car.bp * a - car.br * b, -0.13, 0.13) / 1.05 : 0);
   }
   for (const h of heads) h.l.intensity = h.k * headK;
   beamMat.uniforms.uK.value = headK;
@@ -3075,7 +3118,7 @@ function tick(dt: number) {
     mist.base.forEach(([x, y, z, r], i) => {
       const lx = x + Math.sin(T * 0.07 + r * 9) * 3 + T * 0.4 * (r - 0.5);
       const lz = ((((z - car.d * 0.92 + T * (0.5 + r)) % 120) + 120) % 120) - 40;
-      pos.setXYZ(i, car.p.x + _f.x * lz + _f.y * lx, y, car.p.y + _f.y * lz - _f.x * lx);
+      pos.setXYZ(i, car.p.x + _f.x * lz + _f.y * lx, y * (1 - 0.5 * low) + car.g, car.p.y + _f.y * lz - _f.x * lx);
     });
     pos.needsUpdate = true;
     mist.m.uniforms.uScale.value = innerHeight * 0.9;
@@ -3117,14 +3160,21 @@ function tick(dt: number) {
   const dist = 6.2 + sp * 0.06;
   const want = st.look ? new V3(car.p.x + _f.x * 1.2, 2.0, car.p.y + _f.y * 1.2) : new V3(car.p.x - _f.x * dist, 3.05 + sp * 0.02, car.p.y - _f.y * dist);
   let look = st.look ? new V3(car.p.x - _f.x * 10, 1.4, car.p.y - _f.y * 10) : new V3(car.p.x + _f.x * 10, 1.0, car.p.y + _f.y * 10);
+  // (over the ground as it rises, and never into a bank)
+  // (it follows late, so the car is seen to climb and drop)
+  camG = camInit ? damp(camG, car.g, 1.7, dt) : car.g;
+  want.y = Math.max(want.y + camG + (st.look ? 0 : 0.55 * low), groundAt(new V2(want.x, want.z)) + 1.5);
+  look.y += camG;
   // arriving: the lens rises and turns up to the clock tower over the red market
   {
     const k = routePark(st.prog) ? smooth01((st.prog - RS[PARK_IN]) / 45) : 0;
     const c = smooth01((230 - car.p.distanceTo(CROSSING)) / 110) * (st.prog > RS[PARK_IN] ? 1 : 0);
     open = damp(open, Math.max(k, c), 1.2, dt);
-    fogD.density = uFogD.value = lerp(FOG_D, 0.0125, open);
+    // out on the grass there is nothing to stop the mist: it lies thicker there, low down, in banks
+    low = damp(low, k * (1 - 0.75 * c), 0.9, dt);
+    fogD.density = uFogD.value = lerp(lerp(FOG_D, 0.0125, open), 0.023, low);
     camera.far = lerp(80, 165, open);
-    mist.m.uniforms.uK.value = 1 - 0.55 * open;
+    mist.m.uniforms.uK.value = lerp(1 - 0.55 * open, 1.5, low);
     skyline.tick(T, k * smooth01((RS[PARK_OUT] - st.prog) / 90), innerHeight);
   }
   if (st.phase === 'arrive' || st.phase === 'end') {
@@ -3140,10 +3190,10 @@ function tick(dt: number) {
   }
   // inside the car (outside again to look back, and for the arrival)
   const inside = st.look || st.phase !== 'drive' ? 0 : view;
-  cabin?.tick(dt, T, car.steer, Math.abs(car.vf), inside, gaze());
+  cabin?.tick(T, car.steer, Math.abs(car.vf));
   // (from inside, the glass is only a breath of dust, and the dials barely light the cabin)
   dash.intensity = inside ? 0.1 : 0.5;
-  for (const g of carGlass) (g.opacity = inside ? 0.05 : 0.22), (g.roughness = inside ? 0.7 : 0.05);
+  for (const g of carGlass) (g.opacity = inside ? 0.05 : 0.86), (g.roughness = inside ? 0.7 : 0.05);
   // keep the lens out of the buildings
   const push = wallPush(new V2(want.x, want.z), 0.4);
   if (push) (want.x += push.x), (want.z += push.y);
@@ -3172,12 +3222,11 @@ function tick(dt: number) {
     car.body.updateWorldMatrix(true, false);
     bounce = damp(bounce, car.body.position.y, 14, dt);
     if (inside === 2) camera.position.copy(cabin.eye);
-    else camera.position.set(0.0, 1.19, -0.86);
+    else camera.position.set(0.0, 1.2, -0.3); // (past the seats: nothing to show that they are empty)
     camera.position.y += (bounce - car.body.position.y) * 0.5;
     car.body.localToWorld(camera.position);
     camera.position.y += (Math.random() - 0.5) * sh * 0.3;
-    _eul.set(-car.body.rotation.x * 0.5 + (inside === 2 ? 0.13 : 0.05), car.yaw + Math.PI + clamp(car.steer * 0.5, -0.28, 0.28), -car.body.rotation.z * 0.5);
-    _eul.x = -_eul.x;
+    _eul.set(-(car.root.rotation.x + car.body.rotation.x) * 0.55 - (inside === 2 ? 0.13 : 0.09), car.yaw + Math.PI + clamp(car.steer * 0.5, -0.28, 0.28), -(car.root.rotation.z + car.body.rotation.z) * 0.55);
     camera.quaternion.setFromEuler(_eul);
     camPos.copy(camera.position);
     camLook.set(0, 0, -10).applyQuaternion(camera.quaternion).add(camera.position);
@@ -3188,7 +3237,7 @@ function tick(dt: number) {
   }
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
-  field.tick(T, camera.position, camera.getWorldDirection(new V3()), open > 0.02 || routePark(st.prog));
+  field.tick(T, camera.position, camera.getWorldDirection(new V3()), open > 0.02 || routePark(st.prog), low);
   marks.tick(camera.position, 100 + 190 * open);
   sky.tick(dt, camera.position, Math.atan2(camLook.x - camera.position.x, camLook.z - camera.position.z), st.phase === 'drive');
   reflect();
@@ -3226,13 +3275,6 @@ function tick(dt: number) {
 }
 
 const routePark = (s: number) => s > RS[PARK_IN] && s < RS[PARK_OUT];
-/** what the two of them look at: each other when they talk, the woman when she is there */
-function gaze() {
-  if (ghost.now === 'pace') return { k: 0.9, a: 0.2 };
-  if (T < busyUntil) return { k: 0.12, a: -0.55 };
-  return { k: 0, a: 0.25 * Math.sin(T * 0.23) };
-}
-
 /** each frame: the wet road's reflections of the nearest bright things, from where the camera is */
 function reflect() {
   const cam = camera.position;
@@ -3448,7 +3490,6 @@ chapterCard(loaded, () => {
   hintEl.classList.add('on');
   cue(9, () => hintEl.classList.remove('on'));
   cue(1.2, () => talk('dv_a_sudder'));
-  if (quality.grade !== 'low') cue(4, () => void fetchPeople());
 });
 // started from the game's menu (?story): back to the menu (Chapter 1 stays apart for now)
 const story = new URLSearchParams(location.search).has('story');
@@ -3473,6 +3514,7 @@ Object.assign(window, {
     sky,
     cabin: () => cabin,
     woman: () => woman,
+    field: () => field,
     showGhost,
     Q,
     jump: (s: number) => {

@@ -91,7 +91,7 @@ export function makeSkyline(scene: THREE.Scene, fog: THREE.Color) {
             // crowns of old trees, one behind another
             float top = vI.z * (0.22 + 0.62 * n2(vec2(vU.x * 0.075, vI.y)) + 0.26 * n2(vec2(vU.x * 0.3, vI.y + 9.0)) + 0.14 * n2(vU * 0.9));
             if (vU.y > top) discard;
-            col = uFog * mix(1.05, 0.72, vU.y / vI.z);
+            col = uFog * mix(1.1, 0.84, vU.y / vI.z);
             a = smoothstep(-1.0, 6.5, vU.y);
           } else if (vI.x > 3.5) {
             col = mix(vec3(0.17, 0.155, 0.125), uFog, haze * 0.72) * mix(1.25, 0.8, vU.y / vI.z);

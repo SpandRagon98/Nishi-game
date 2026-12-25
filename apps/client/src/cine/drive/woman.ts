@@ -63,12 +63,18 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
    * every surface of her: wet, lit cold from above one side whatever the street does, a rim of light, and the
    * coming apart. `body` paints it: it may set diffuseColor, `bump` (metres of relief) and `wet` (0 matt, 1 running)
    */
+  const HOLLOW = `float hollowAt(vec3 p){
+    vec3 a = vec3(abs(p.x), p.y, p.z);
+    float cheek = smoothstep(0.03, 0.006, length((a - vec3(0.047, uMouth.y + 0.022, uMouth.z - 0.03)) * vec3(1.0, 0.72, 0.6)));
+    float temple = smoothstep(0.024, 0.006, length((a - vec3(0.064, uEyeL.y + 0.026, uEyeL.z - 0.028)) * vec3(0.8, 0.8, 0.7)));
+    return max(cheek, temple * 0.75); }`;
   const surface = (src: THREE.MeshStandardMaterial, key: string, rim: number, body: string) => {
     const m = new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.6, metalness: 0, envMapIntensity: 0.22, alphaHash: true, side: THREE.DoubleSide, fog: false });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uGone, uT; varying vec3 vRest;')
+        .replace('#include <common>', `#include <common>\nuniform float uGone, uT; uniform vec3 uEyeL, uMouth; varying vec3 vRest;\n${HOLLOW}`)
+        .replace('#include <begin_vertex>', key === 'skin' ? '#include <begin_vertex>\ntransformed -= normal * 0.0085 * hollowAt(position);' : '#include <begin_vertex>')
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>
           vRest = position;
           vec3 pq = transformed * 9.0;
@@ -77,6 +83,7 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
         .replace('#include <common>', `#include <common>
           uniform float uRim, uPale; uniform vec3 uEyeL, uEyeR, uMouth, uTipL, uTipR; varying vec3 vRest; float bump = 0.0, wet = 0.3, blood = 0.0;
           ${NOISE}
+          ${HOLLOW}
           float ridge(vec3 p){ return 1.0 - smoothstep(0.0, 0.085, abs(n3(p) - 0.5)); }`)
         .replace('#include <map_fragment>', `
           float lum = 0.5;
@@ -85,7 +92,7 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
           #endif
           vec3 R = vRest;
           ${body}`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.78, 0.16, wet);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.86, 0.24, wet);')
         .replace('#include <normal_fragment_maps>', `
           {
             // the relief, from how it changes across the screen (no second texture)
@@ -103,21 +110,21 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
           float fr = clamp(1.0 - abs(dot(normal, vv)), 0.0, 1.0);
           vec3 kd = normalize(vec3(-0.55, 0.62, 0.55));
           float key = dot(normal, kd);
-          outgoingLight += diffuseColor.rgb * uPale * (0.16 + 1.25 * pow(clamp(key * 0.62 + 0.38, 0.0, 1.0), 1.6));
-          outgoingLight += vec3(0.75, 0.88, 0.95) * uPale * pow(max(dot(normal, normalize(kd + vv)), 0.0), mix(12.0, 90.0, wet)) * wet * 0.55;
+          outgoingLight += diffuseColor.rgb * uPale * (0.07 + 1.4 * pow(clamp(key * 0.62 + 0.38, 0.0, 1.0), 2.1));
+          outgoingLight += vec3(0.75, 0.88, 0.95) * uPale * pow(max(dot(normal, normalize(kd + vv)), 0.0), mix(10.0, 60.0, wet)) * wet * 0.3;
           outgoingLight += vec3(0.42, 0.6, 0.7) * pow(fr, 3.0) * smoothstep(-0.2, 0.7, normal.x) * ${rim.toFixed(2)} * uRim;
           outgoingLight = clamp(outgoingLight, vec3(0.0), vec3(8.0));
           if (!(dot(outgoingLight, vec3(1.0)) < 100.0)) outgoingLight = vec3(0.0);
           #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'woman2' + key;
+    m.customProgramCacheKey = () => 'woman3' + key;
     return m;
   };
   // days in the river: the colour gone out of it, livid where the blood settled, the veins black under it
   const FLESH = `
     float b1 = n3(R * 17.0), b2 = n3(R * 47.0 + 3.0), b3 = n3(R * 140.0);
     vec3 warp = vec3(b1, b2, b1) * 0.35;
-    vec3 col = mix(vec3(0.235, 0.25, 0.225), vec3(0.36, 0.365, 0.32), b2) * (0.4 + 0.95 * lum);
+    vec3 col = mix(vec3(0.3, 0.315, 0.285), vec3(0.45, 0.455, 0.4), b2) * (0.4 + 0.95 * lum);
     col = mix(col, vec3(0.23, 0.17, 0.235), smoothstep(0.5, 0.78, b1) * 0.62);
     col = mix(col, vec3(0.24, 0.28, 0.19), smoothstep(0.55, 0.8, n3(R * 23.0 + 9.0)) * 0.55);
     float vein = ridge(R * 30.0 + warp * 2.2) * 0.8 + ridge(R * 71.0 + warp * 3.0 + 11.0) * 0.5;
@@ -125,9 +132,11 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     col = mix(col, vec3(0.055, 0.045, 0.085), clamp(vein, 0.0, 1.0) * 0.62);
     float dl = distance(R, uEyeL), dr = distance(R, uEyeR), de = min(dl, dr);
     // the sockets: bruised, sunk, the rims raw
-    float socket = smoothstep(0.046, 0.014, de + (b2 - 0.5) * 0.012);
-    col = mix(col, vec3(0.035, 0.022, 0.03), socket * 0.9);
-    col = mix(col, vec3(0.2, 0.025, 0.02), smoothstep(0.0195, 0.0155, de) * 0.8);
+    float socket = smoothstep(0.05, 0.017, de + (b2 - 0.5) * 0.012);
+    float hol = hollowAt(R);
+    col *= 1.0 - 0.62 * hol;
+    col = mix(col, vec3(0.022, 0.013, 0.018), socket * 0.96);
+    col = mix(col, vec3(0.2, 0.025, 0.02), smoothstep(0.0185, 0.0155, de) * 0.4);
     // what has run out of them, and out of her mouth: black, and still wet
     vec3 e = dl < dr ? uEyeL : uEyeR;
     float off = (n3(vec3(R.y * 60.0, e.x * 50.0, 2.0)) - 0.5) * 0.016;
@@ -138,18 +147,24 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     float lip = smoothstep(0.034, 0.017, length(mo) + (b2 - 0.5) * 0.01);
     float drop = uMouth.y - R.y;
     float run = smoothstep(0.42, 0.6, n3(vec3(R.x * 150.0, R.y * 7.0, 5.0))) * smoothstep(0.031, 0.014, abs(R.x)) * smoothstep(0.0, 0.015, drop) * smoothstep(0.2, 0.05, drop) * step(0.03, R.z);
+    // the corners of it torn, back into the cheeks
+    float ax = abs(R.x), gy = R.y - (uMouth.y + 0.004 + 0.34 * (ax - 0.022));
+    float gash = smoothstep(0.0075, 0.0025, abs(gy) * (1.0 + 60.0 * max(0.0, ax - 0.03)) + (b3 - 0.5) * 0.004) * smoothstep(0.017, 0.023, ax) * smoothstep(0.062, 0.046, ax) * step(0.03, R.z);
     blood = clamp(tear + lip * smoothstep(0.35, 0.62, b2 + lip * 0.3) + run, 0.0, 1.0);
     // lips split and cracked
     float crack = ridge(vec3(R.x * 260.0, R.y * 60.0, 1.0)) * lip;
     col = mix(col, vec3(0.13, 0.055, 0.06), lip * 0.75);
-    col = mix(col, vec3(0.012, 0.004, 0.005), clamp(blood * 0.93 + crack * 0.5, 0.0, 1.0));
+    col = mix(col, vec3(0.012, 0.004, 0.005), clamp(blood * 0.93 + crack * 0.5 + gash, 0.0, 1.0));
+    col = mix(col, vec3(0.1, 0.014, 0.012), smoothstep(0.016, 0.004, abs(gy)) * smoothstep(0.017, 0.023, ax) * smoothstep(0.066, 0.05, ax) * step(0.03, R.z) * (1.0 - gash) * 0.6);
     // the scalp dark under the hair
     col *= mix(1.0, 0.07, smoothstep(0.048, 0.082, R.y - uEyeL.y + (b2 - 0.5) * 0.02 + (n3(vec3(R.x * 300.0, R.y * 30.0, 3.0)) - 0.5) * 0.03) + smoothstep(0.05, 0.02, R.z) * smoothstep(-0.05, 0.0, R.y - uEyeL.y));
     // fingers gone black from the tips
     float tip = min(distance(R, uTipL), distance(R, uTipR));
     col = mix(col, vec3(0.022, 0.02, 0.026), smoothstep(0.15, 0.035, tip + (b2 - 0.5) * 0.05) * 0.94);
-    wet = clamp(0.34 + 0.4 * smoothstep(0.4, 0.75, b1) + 0.5 * blood - 0.2 * b3, 0.0, 1.0);
-    bump = (b3 * 0.0007 + n3(R * 420.0) * 0.00035 + n3(vec3(R.x * 60.0, R.y * 230.0, R.z * 60.0)) * 0.0006 - vein * 0.0005 - crack * 0.0012 + blood * 0.0007);
+    wet = clamp(0.16 + 0.3 * smoothstep(0.5, 0.8, b1) + 0.6 * blood - 0.15 * b3, 0.0, 1.0);
+    bump = (b3 * 0.0007 + n3(R * 420.0) * 0.00035 + n3(vec3(R.x * 60.0, R.y * 230.0, R.z * 60.0)) * 0.0006 - vein * 0.0005 - crack * 0.0012 + blood * 0.0007
+      // skin that has been under water a week: loose, creased across
+      + ridge(vec3(R.x * 38.0, R.y * 105.0, R.z * 38.0) + warp) * 0.0006 - hol * 0.005 - gash * 0.003);
     // the inside of her mouth: no light gets in there
     float inside = gl_FrontFacing ? smoothstep(0.149, 0.1455, R.z + R.x * R.x * 11.0) * step(0.03, R.z) * smoothstep(0.03, 0.024, abs(R.x)) * smoothstep(0.031, 0.026, abs(R.y - uMouth.y)) : 1.0;
     col = mix(col, vec3(0.012, 0.002, 0.003) * (0.4 + b2), inside);
@@ -170,16 +185,18 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     float front = smoothstep(0.15, 0.03, abs(R.x + (c1 - 0.5) * 0.1)) * smoothstep(0.02, 0.09, R.z) * smoothstep(0.72, 1.18, R.y + (c2 - 0.5) * 0.25);
     float soak = front * smoothstep(0.3, 0.62, n3(vec3(R.x * 30.0, R.y * 5.0, 7.0)) + front * 0.32);
     col = mix(col, vec3(0.032, 0.006, 0.006), soak * ${stain.toFixed(2)});
-    wet = clamp(0.18 + 0.42 * water + 0.4 * soak, 0.0, 0.85);
-    bump = fold * 0.007 + fine * 0.0016 + sin(R.y * 2600.0) * 0.00004;
+    wet = clamp(0.06 + 0.2 * water + 0.4 * soak, 0.0, 0.5);
+    bump = fold * 0.0042 + fine * 0.0012 + sin(R.y * 2600.0) * 0.00004;
     diffuseColor.rgb = col;`;
   const EYE = `
     // a clouded lens over what was brown, the white gone yellow and shot with blood
     float iris = smoothstep(0.42, 0.16, lum), pupil = smoothstep(0.07, 0.03, lum);
     float shot = ridge(R * 330.0) * 0.6 + ridge(R * 720.0 + 4.0) * 0.35;
-    vec3 col = mix(vec3(0.36, 0.33, 0.26), vec3(0.2, 0.02, 0.015), shot * 0.7);
-    col = mix(col, mix(vec3(0.27, 0.33, 0.33), vec3(0.15, 0.2, 0.21), n3(R * 900.0)), iris * 0.95);
-    col = mix(col, vec3(0.035, 0.045, 0.05), pupil * 0.85);
+    vec3 col = mix(vec3(0.33, 0.31, 0.26), vec3(0.17, 0.02, 0.015), shot * 0.62);
+    col = mix(col, mix(vec3(0.36, 0.4, 0.39), vec3(0.24, 0.29, 0.29), n3(R * 900.0)), iris * 0.95);
+    col = mix(col, vec3(0.004), pupil);
+    // in the shadow of the brow
+    col *= mix(0.35, 1.0, smoothstep(0.0095, -0.002, R.y - uEyeL.y));
     wet = 0.96;
     diffuseColor.rgb = col;`;
   const mats: THREE.MeshStandardMaterial[] = [];
@@ -198,7 +215,7 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
         : /Zari|Bindi/.test(n)
           ? surface(src, 'zari', 0.3, cloth('vec3(0.3, 0.028, 0.026)', 0.8))
           : /Blouse/.test(n)
-            ? surface(src, 'blouse', 0.3, cloth('vec3(0.2, 0.03, 0.03)', 0.9))
+            ? surface(src, 'blouse', 0.3, cloth('vec3(0.085, 0.02, 0.02)', 0.9))
             : surface(src, 'saree', 0.5, cloth('vec3(0.36, 0.365, 0.33)', 0.95));
     m.material = mat;
     if (/Eyes/.test(n)) {
@@ -278,11 +295,32 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     tongue.updateMatrixWorld(true);
     jaw.attach(tongue);
   }
+  /* her nails have gone on growing: yellow, split, black at the quick */
+  {
+    const nm = new THREE.MeshStandardMaterial({ color: '#3a3222', roughness: 0.5, fog: false });
+    const ng = new THREE.ConeGeometry(0.0044, 0.024, 6).scale(1, 1, 0.45).translate(0, 0.02, 0);
+    for (const l of ['L', 'R'])
+      for (let i = 1; i <= 5; i++) {
+        const tip = rig.bones[`finger${i}_3_${l}`];
+        const mid = rig.bones[`finger${i}_2_${l}`];
+        if (!tip || !mid) continue;
+        const a = tip.getWorldPosition(V());
+        const d = a.clone().sub(mid.getWorldPosition(V()));
+        const m = new THREE.Mesh(ng, nm);
+        m.position.copy(a).addScaledVector(d, 0.62);
+        m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+        m.scale.setScalar(0.8 + 0.5 * RND(i + (l === 'L' ? 3 : 40)));
+        m.frustumCulled = false;
+        root.add(m);
+        m.updateMatrixWorld(true);
+        tip.attach(m);
+      }
+  }
   const headRest = rig.bone('Head').matrixWorld.clone().invert().multiply(model.matrixWorld);
 
   /* her hair: rooted all over the scalp, lying wet on the skull, then straight down: over the face, the shoulders, to her thighs */
   const hair = (() => {
-    const N = 1150;
+    const N = 1500;
     const SEG = 11;
     const pos: number[] = []; // on the scalp, as modelled
     const fall: number[] = []; // how far it has fallen from there; across the card; along it
@@ -294,12 +332,14 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
       const a = RND(i * 1.7) * Math.PI * 2;
       const front = Math.cos(a);
       // thinner over the face, and a gap where one eye looks out
-      if (front > 0.5 && (RND(i + 11) < 0.62 || (Math.sin(a) > 0.0 && Math.sin(a) < 0.5 && RND(i + 12) < 0.9))) continue;
+      const wisp = front > 0.5 && i % 7 === 0; // a few, stuck across her face
+      if (!wisp && front > 0.5 && (RND(i + 11) < 0.66 || (Math.sin(a) > 0.0 && Math.sin(a) < 0.5 && RND(i + 12) < 0.9))) continue;
       const p0 = 0.08 + 1.0 * Math.sqrt(RND(i + 21)); // from the parting outward
       const p1 = front > 0.45 ? 1.12 : 1.62;
       const L = (front > 0.5 ? 0.42 + 0.4 * RND(i + 50) : 0.68 + 0.36 * RND(i + 50)) * (RND(i + 61) < 0.12 ? 0.6 : 1);
-      const w = (front > 0.5 ? 0.0026 : 0.0042) + (front > 0.5 ? 0.003 : 0.005) * RND(i + 90);
-      const lift = 1.02 + 0.07 * RND(i + 31);
+      const w = wisp ? 0.0012 + 0.0016 * RND(i + 90) : (front > 0.5 ? 0.0024 : 0.0036) + (front > 0.5 ? 0.003 : 0.0052) * RND(i + 90);
+      const bend = wisp ? (RND(i + 71) - 0.5) * 0.075 : 0;
+      const lift = 1.005 + 0.045 * RND(i + 31) + (RND(i + 44) < 0.08 ? 0.05 : 0);
       const flat = 0.2;
       const base = pos.length / 3;
       const toBack = front < 0.15 ? -1 : 1;
@@ -314,7 +354,7 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
         const d = Math.max(0, (t - flat) / (1 - flat)) * L;
         // round the neck, over the shoulder, down the breast or the back
         const sh = clamp((d - 0.05) / 0.16, 0, 1);
-        const ox = Math.sin(a) * sh * (0.05 + 0.05 * RND(i + 5)) + (RND(i * 3 + Math.floor(s / 2)) - 0.5) * 0.02 * t;
+        const ox = Math.sin(a) * sh * (0.05 + 0.05 * RND(i + 5)) + (RND(i * 3 + Math.floor(s / 2)) - 0.5) * 0.034 * t + bend * Math.sin(on * 1.2 + d * 9);
         const oz = toBack * sh * (0.035 + 0.055 * RND(i + 6)) * (1 - 0.4 * Math.abs(front)) + toBack * clamp((d - 0.12) / 0.2, 0, 1) * (toBack > 0 ? 0.055 : 0.02);
         for (const e of [-1, 1]) {
           pos.push(x, y, z);
@@ -344,8 +384,9 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
           // drawn aside off her face as the mouth opens
           float fr = smoothstep(0.35, 0.9, cos(aI.y)) * smoothstep(0.08, 0.3, t);
           float sd = sin(aI.y) > 0.24 ? 1.0 : -1.0;
-          p.x += sd * fr * uPart * 0.075;
-          p.z -= fr * uPart * 0.035;
+          float stuck = step(aI.x - 7.0 * floor(aI.x / 7.0 + 0.001), 0.5) * step(0.5, cos(aI.y));
+          p.x += sd * fr * uPart * 0.075 * (1.0 - 0.85 * stuck);
+          p.z -= fr * uPart * 0.035 * (1.0 - 0.6 * stuck);
           float sway = d * d;
           p.x += sway * (sin(uT * 1.1 + aI.x) * 0.05 + sin(uT * 0.7 + position.y * 9.0) * 0.05 + uGone * sin(aI.x * 7.0) * 1.2);
           p.z += sway * (cos(uT * 0.9 + aI.x) * 0.04 + uGone * cos(aI.x * 5.0) * 1.2);
@@ -362,12 +403,13 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
         varying vec3 vF; varying float vI; varying vec3 vP; uniform float uA, uPale, uCut;
         float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
         void main(){
-          // seven wet strands to a card, their ends gone one by one, clumping to points
-          if (vP.y < uCut) discard;
-          float x = (vF.x * 0.5 + 0.5) * 7.0;
-          float id = floor(x) + vI * 7.0, k = h1(id);
+          // nine wet strands to a card, their ends gone one by one, clumping to points
+          float x = (vF.x * 0.5 + 0.5) * 9.0;
+          float id = floor(x) + vI * 9.0, k = h1(id);
+          // (where it must stop, it stops in points)
+          if (vP.y < uCut + 0.2 * h1(id + 5.0) * h1(vI)) discard;
           float across = abs(fract(x) - 0.5);
-          if (across > mix(0.42, 0.13, vF.y) || k < vF.y * 1.2 - 0.3) discard;
+          if (across > mix(0.36, 0.1, vF.y) * (0.6 + 0.6 * h1(id + 9.0)) || k < vF.y * 1.15 - 0.12) discard;
           if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uA) discard;
           vec3 V = normalize(cameraPosition - vP);
           vec3 T = normalize(vec3((k - 0.5) * 0.25, 1.0, (h1(id + 3.0) - 0.5) * 0.25));
@@ -376,8 +418,8 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
           float th = dot(T, H);
           float s1 = pow(sqrt(max(0.0, 1.0 - th * th)), 160.0), s2 = pow(sqrt(max(0.0, 1.0 - (th + 0.12) * (th + 0.12))), 34.0);
           float wetK = 0.35 + 0.65 * h1(floor(vP.y * 34.0) + id);
-          vec3 col = vec3(0.0065, 0.006, 0.0075) * (0.5 + k) * (1.4 - across * 2.0);
-          col += vec3(0.5, 0.6, 0.68) * (s1 * 0.5 * wetK + s2 * 0.05) * (0.25 + uPale) * k;
+          vec3 col = vec3(0.0095, 0.0085, 0.0095) * (0.4 + 1.3 * k) * (1.4 - across * 2.0);
+          col += vec3(0.5, 0.6, 0.68) * (s1 * 0.75 * wetK + s2 * 0.13 * (0.4 + k)) * (0.3 + uPale) * (0.3 + k);
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
@@ -437,7 +479,7 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     return { pts, uni: m.uniforms };
   })();
 
-  const st = { mouth: 0, reach: 0, cut: -9, look: V(0, 1.4, 5), tilt: 0.42 };
+  const st = { mouth: 0, reach: 0, /** at the glass: 1 */ fury: 0, /** how near she keeps her hands (the windscreen is in the way) */ close: 0, cut: -9, look: V(0, 1.4, 5), tilt: 0.42 };
   const w = V();
   const q = new THREE.Quaternion();
   function pose(t: number, dt: number) {
@@ -449,13 +491,14 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     const L = root.worldToLocal(w.copy(st.look));
     const yaw = clamp(Math.atan2(L.x, L.z), -1.9, 1.9);
     rig.reset();
-    rig.turn('Spine', AXIS.X, 0.1 + 0.25 * st.reach);
+    rig.turn('Spine', AXIS.X, 0.1 + 0.25 * st.reach + 0.12 * st.fury);
     rig.turn('Spine1', AXIS.Z, -0.08 + j(1) * 0.12);
-    rig.turn('Spine2', AXIS.X, 0.12);
+    rig.turn('Spine2', AXIS.X, 0.12 + 0.14 * st.fury);
+    const shake = st.fury * (Math.sin(t * 71) * 0.6 + Math.sin(t * 113 + 1) * 0.4);
     for (const [n, k] of [['Neck', 0.3], ['Neck1', 0.2], ['Neck2', 0.2], ['Head', 0.3]] as const) {
-      rig.turn(n, AXIS.Y, yaw * k + j(2) * 0.25);
-      rig.turn(n, AXIS.Z, (st.tilt + j(3) * 0.5) * k * 1.4);
-      rig.turn(n, AXIS.X, (0.16 - 0.3 * st.mouth) * k + j(4) * 0.1);
+      rig.turn(n, AXIS.Y, yaw * k + j(2) * 0.25 + shake * 0.07);
+      rig.turn(n, AXIS.Z, (st.tilt * (1 - 0.55 * st.fury) + j(3) * 0.5) * k * 1.4 + shake * 0.035);
+      rig.turn(n, AXIS.X, (0.16 - 0.3 * st.mouth - 0.3 * st.fury) * k + j(4) * 0.1);
     }
     // the legs trail: the toes drawn down, nothing under them
     rig.turn('LeftUpLeg', AXIS.X, 0.1);
@@ -467,7 +510,7 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     root.getWorldQuaternion(q);
     for (const [s, side] of [['Left', 1], ['Right', -1]] as const) {
       const hang = V(side * 0.27, 0.68 * S + j(5 + side) * 0.05, 0.1);
-      const out = V(side * 0.27, 1.34 * S + j(7 + side) * 0.06, 0.6);
+      const out = V(side * lerp(0.27, 0.31, st.close), (1.34 + 0.06 * st.close) * S + j(7 + side) * 0.06, lerp(0.6, 0.38, st.close));
       const at = root.localToWorld(hang.lerp(out, st.reach));
       rig.limb(`${s}Arm`, `${s}ForeArm`, `${s}Hand`, at, V(side * 0.7, lerp(-0.4, -1, st.reach), lerp(-0.6, -0.1, st.reach)).applyQuaternion(q), V(0, 0, -1));
       // (hands up, open, the palms to the glass)
@@ -481,8 +524,8 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
     }
     // the mouth: it opens past where a jaw stops
     if (rig.bones.jaw) {
-      rig.turn('jaw', AXIS.X, 0.05 + st.mouth * 0.8 + j(11) * 0.06);
-      rig.shift('jaw', V(0, -0.024 * st.mouth, 0));
+      rig.turn('jaw', AXIS.X, 0.05 + st.mouth * (0.8 + 0.16 * st.fury) + j(11) * 0.06 + shake * 0.05);
+      rig.shift('jaw', V(0, -0.024 * st.mouth - 0.012 * st.fury, 0));
     }
     u.uPart.value = clamp(st.mouth * 0.75 + st.reach * 0.35, 0.15, 1);
     face('eyeWideLeft', 1);
@@ -512,7 +555,7 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
         if (smoke.uni.uA.value > 2.8) smoke.pts.visible = false;
       }
       glow.visible = root.visible;
-      lamp.intensity = root.visible ? (0.3 + 0.5 * st.reach) * a * clamp((7 - near) / 4, 0, 1) : 0;
+      lamp.intensity = root.visible ? (0.3 + (0.62 - 0.4 * st.close) * st.reach) * a * clamp((7 - near) / 4, 0, 1) : 0;
       if (!root.visible) return;
       u.uT.value = t;
       u.uCut.value = st.cut;
@@ -527,10 +570,10 @@ export function makeWoman(model: THREE.Object3D, scene: THREE.Scene) {
       glow.position.y = 1.35;
       glowM.opacity = 0.5 * a * clamp((near - 5) / 14, 0, 1) * (0.86 + 0.14 * Math.sin(t * 13) * Math.sin(t * 5.3));
       // (from below and to one side, as the headlamps would)
-      lamp.position.copy(root.position).addScaledVector(d, -0.8);
+      lamp.position.copy(root.position).addScaledVector(d, lerp(-0.8, -0.5, st.close));
       lamp.position.x += d.z * 0.45;
       lamp.position.z -= d.x * 0.45;
-      lamp.position.y = root.position.y + 1.15;
+      lamp.position.y = root.position.y + lerp(1.15, 1.62, st.close);
       pose(t, dt);
     },
   };
